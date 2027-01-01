@@ -147,19 +147,21 @@ export function createWalk(village, update, travel) {
   let stickId = null,
     stride = 0,
     strafe = 0,
-    drag = null
+    drag = null,
+    mouse = null
   const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
   document.body.classList.toggle('touch', touch)
-  function turn(dx, dy, rate) {
+  function turn(yaw, pitch) {
     if (opening) return
-    pos.heading += dx * rate
-    pos.pitch = clamp(pos.pitch - dy * rate, -1.12, 1.23)
+    pos.heading += yaw
+    pos.pitch = clamp(pos.pitch - pitch, -1.12, 1.23)
     update()
   }
   function halt() {
     keys.clear()
     stickId = null
     drag = null
+    mouse = null
     stride = strafe = lastTime = 0
     thumb.style.transform = ''
   }
@@ -203,7 +205,9 @@ export function createWalk(village, update, travel) {
     $('stick').hidden = !active || !touch
     $('walkHelp').hidden = !active
     if (view.rear) view.rear.visible = true
-    $('walkHelp').textContent = touch ? '左侧摇杆移动 · 滑动环视' : 'WASD 移动　Shift 跑　V 视角　E 互动'
+    $('walkHelp').textContent = touch
+      ? '左侧摇杆移动 · 滑动环视'
+      : 'WASD 移动　鼠标环视　Shift 跑　V 视角　E 互动'
     $('action').hidden = true
     action = null
     update()
@@ -396,22 +400,38 @@ export function createWalk(village, update, travel) {
     down(e) {
       if (drag || e.button !== 0) return
       e.target.setPointerCapture(e.pointerId)
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0 }
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    },
+    leave() {
+      mouse = null
     },
     look(e) {
+      // Unlocked mouse look works on arrival, even before a click. Forget
+      // the last sample over menus and outside the canvas to avoid jumps.
+      if (e.pointerType === 'mouse') {
+        const last = mouse
+        mouse = { x: e.clientX, y: e.clientY }
+        if (drag?.id === e.pointerId && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 6)
+          drag.moved = true
+        if (!last || e.altKey || !$('locations').hidden || opening) return
+        const dx = e.clientX - last.x
+        const dy = e.clientY - last.y
+        if (dx || dy) turn(dx * Math.min(0.007, 4.2 / innerWidth), dy * Math.min(0.005, 1.9 / innerHeight))
+        return
+      }
       if (e.pointerId !== drag?.id) return
       const dx = e.clientX - drag.x,
         dy = e.clientY - drag.y
-      if (!drag.distance && Math.hypot(dx, dy) < 6) return
+      if (!drag.moved && Math.hypot(dx, dy) < 6) return
       drag.x = e.clientX
       drag.y = e.clientY
-      drag.distance += Math.hypot(dx, dy)
+      drag.moved = true
       const sensitivity = Math.min(0.008, 3.8 / innerWidth)
-      turn(dx, dy, sensitivity)
+      turn(dx * sensitivity, dy * sensitivity)
     },
     up(e) {
       if (e.pointerId !== drag?.id) return
-      const tap = !drag.distance && e.type === 'pointerup'
+      const tap = !drag.moved && e.type === 'pointerup'
       drag = null
       // Only a hit on the actual door can trigger a tap. Empty space never turns the camera.
       if (!tap || !action?.back) return

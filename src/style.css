@@ -497,6 +497,7 @@ button[aria-pressed='true'] {
   filter: brightness(1.15);
 }
 .walking #stage {
+  cursor: default;
   touch-action: none;
 }
 .walking.touch #places,
@@ -522,6 +523,11 @@ button[aria-pressed='true'] {
 }
 .walking.touch #walkHelp {
   bottom: 100px;
+}
+@media (min-width: 801px) and (max-width: 1060px) {
+  .walking:not(.touch) #walkHelp {
+    bottom: calc(var(--footer-bottom) + 68px);
+  }
 }
 @media (max-width: 1000px) {
   #walkHelp {

@@ -4,6 +4,7 @@ import { rooms, inside, composeRoom } from './interiors.js'
 import { enableLocalModels } from './local-model.js'
 import { createWalk } from './walk.js'
 import { entrances } from './navigation.js'
+import { shade } from './kit.js'
 import { wolf } from './wolf.js'
 
 const $ = (id) => document.getElementById(id)
@@ -13,7 +14,9 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const village = world(false)
-const guide = wolf(village.scene)
+const hero = wolf()
+const guide = hero.clone()
+shade(guide, 0, 0, 0, 49, 23)
 const interiors = new Map()
 const castleRooms = ['hall', 'kitchen', 'wolfLab']
 let castle,
@@ -247,6 +250,7 @@ canvas.onlostpointercapture = (e) => {
   walk.up(e)
   pointers.delete(e.pointerId)
 }
+canvas.onpointerleave = () => walk.leave()
 canvas.onpointermove = (e) => {
   if (walk.active) return walk.look(e)
   const last = pointers.get(e.pointerId)
@@ -337,6 +341,7 @@ $('capture').onclick = () => {
 }
 window.addEventListener('resize', resize)
 walk.active = true
+walk.setModel(hero, hero.animations)
 enableLocalModels(canvas, walk)
 resize()
 focus(null)
