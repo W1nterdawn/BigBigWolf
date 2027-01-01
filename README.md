@@ -1,6 +1,8 @@
 # 青青草原
 
-[在线漫游](https://bigbigwolf.gnep-aij.chatgpt.site/) · 用 Three.js 搭建羊村和狼堡。项目以 2005—2013 年的《喜羊羊与灰太狼》早期 Flash 风格为准，优先参考首部 530 集。
+[在线体验](https://bigbigwolf.cloud.run/) · 
+
+用 Three.js 搭建羊村和狼堡。项目以 2005—2013 年的《喜羊羊与灰太狼》早期 Flash 风格为准，优先参考首部 530 集。
 
 进入游戏即可操控灰太狼，默认第三人称跟随。角色和走跑动画由 [src/wolf.js](src/wolf.js) 生成。
 
