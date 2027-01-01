@@ -1,0 +1,287 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    15px system-ui,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: #173a41;
+  overflow: hidden;
+  background: #bce4fa;
+  user-select: none;
+}
+canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+header,
+footer,
+#tools,
+.brand,
+button,
+nav,
+#split b {
+  display: flex;
+  align-items: center;
+}
+header,
+footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+header {
+  padding: 26px 30px;
+  justify-content: space-between;
+  top: 0;
+}
+.brand {
+  gap: 12px;
+  font-size: 23px;
+  letter-spacing: 2.5px;
+  font-weight: 900;
+  line-height: 1.38;
+  color: #153b4d;
+  text-shadow: 0 1px 5px #ffffff38;
+}
+.brand svg {
+  width: 50px;
+  filter: drop-shadow(0 3px 5px #0e436317);
+}
+small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 3px;
+  font-weight: 650;
+}
+.night .brand {
+  color: white;
+}
+#tools {
+  gap: 10px;
+}
+nav,
+#tools button,
+#split b {
+  background: #fffffff2;
+  box-shadow:
+    0 4px 20px #1124471f,
+    0 1px 4px #1124470c;
+  border: 1px solid #fff;
+}
+button {
+  justify-content: center;
+  border: 0;
+  cursor: pointer;
+  border-radius: 32px;
+  pointer-events: auto;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  gap: 8px;
+}
+#tools button {
+  height: 43px;
+  min-width: 43px;
+}
+#tools #info {
+  padding: 0 17px;
+  font-size: 14px;
+}
+button svg,
+#split svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+#tools button:hover,
+nav button:hover {
+  background: #dcf4ec;
+}
+#split {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 29px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+}
+#split:before {
+  content: '';
+  position: absolute;
+  background: #fff;
+  inset: 0 13px;
+}
+#split b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 100%;
+  justify-content: center;
+}
+.portrait #split {
+  left: 0;
+  width: 100%;
+  height: 29px;
+  transform: translateY(-50%);
+  cursor: ns-resize;
+}
+.portrait #split:before {
+  inset: 13px 0;
+}
+.portrait #split svg {
+  transform: rotate(90deg);
+}
+footer {
+  bottom: max(18px, env(safe-area-inset-bottom));
+  flex-direction: column;
+  gap: 11px;
+}
+nav {
+  padding: 6px;
+  gap: 3px;
+  border-radius: 40px;
+  pointer-events: auto;
+}
+nav button {
+  height: 44px;
+  padding: 0 22px;
+}
+nav button[aria-pressed='true'] {
+  background: #176a59;
+  color: white;
+}
+.help {
+  color: #fff;
+  text-shadow: 0 1px 4px #0009;
+  font-size: 12px;
+  letter-spacing: 1px;
+  font-weight: 550;
+}
+dialog {
+  max-width: min(460px, 92vw);
+  border: 0;
+  border-radius: 23px;
+  padding: 22px 30px;
+  color: #173a41;
+  user-select: text;
+}
+dialog::backdrop {
+  background: #10223877;
+}
+#close {
+  float: right;
+  font-size: 26px;
+}
+dialog h2 {
+  margin: 0;
+}
+dialog p {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #516370;
+}
+dialog section div {
+  margin: 10px 0;
+  line-height: 2;
+  font-weight: 700;
+}
+dialog a {
+  display: inline-block;
+  margin-right: 12px;
+  font-size: 14px;
+  color: #176a59;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 730px), (max-height: 540px) {
+  header {
+    padding: 13px 12px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 7px;
+  }
+  .brand svg {
+    width: 37px;
+  }
+  small {
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+  #tools {
+    gap: 5px;
+  }
+  #tools button {
+    min-width: 34px;
+    height: 34px;
+  }
+  #tools #info {
+    padding: 0;
+  }
+  #info span,
+  .help {
+    display: none;
+  }
+  nav {
+    padding: 4px;
+  }
+  nav button {
+    font-size: 14px;
+    height: 37px;
+    padding: 0 14px;
+  }
+  footer {
+    bottom: 12px;
+  }
+}
+@media (max-width: 440px) {
+  nav button {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  nav button svg {
+    width: 17px;
+  }
+}
+@media (max-width: 340px) {
+  nav button {
+    padding: 0 7px;
+  }
+}
+#downloads {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#downloads button {
+  background: #e3f4eb;
+  font-size: 13px;
+  color: #176a59;
+  padding: 10px;
+}
+#downloads button:hover {
+  background: #c6eadc;
+}
+#downloads button:disabled {
+  opacity: 0.5;
+}

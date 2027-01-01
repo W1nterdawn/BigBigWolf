@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>青青草原 · 3D 场景图鉴</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="viewer">
+      <canvas id="stage" aria-label="羊村与狼堡 3D 场景，拖动旋转，滚轮缩放"></canvas>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 50 50" fill="none">
+            <circle cx="25" cy="25" r="24" fill="#fff" />
+            <circle fill="#ffb633" cx="31" cy="17" r="6" />
+            <path fill="#88c94c" d="M6 30Q12 12 27 26L39 38Q18 48 6 30" />
+            <path fill="#148667" d="M13 40Q34 14 45 30Q37 52 13 40" />
+          </svg>
+          <div>青青草原<small>3D 场景图鉴</small></div>
+        </div>
+        <div id="tools">
+          <button id="info" aria-label="查看参考资料" title="参考资料">
+            <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20" /></svg
+            ><span>参考资料</span>
+          </button>
+          <button id="reset" title="重置视角" aria-label="重置视角">
+            <svg viewBox="0 0 24 24"><path d="M3 10A9 9 0 1 1 5 18M3 4V10H9" /></svg>
+          </button>
+          <button id="capture" title="保存图片" aria-label="保存图片">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 7H7L9 4H15L17 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18V9Q2 7 4 7Z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+          </button>
+          <button id="full" title="全屏" aria-label="全屏">
+            <svg viewBox="0 0 24 24"><path d="M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15" /></svg>
+          </button>
+        </div>
+      </header>
+      <div
+        id="split"
+        role="slider"
+        aria-label="调整双景比例"
+        tabindex="0"
+        aria-valuemin="30"
+        aria-valuemax="70"
+      >
+        <b
+          ><svg viewBox="0 0 24 24"><path d="M9 8L5 12L9 16M15 8L19 12L15 16" /></svg
+        ></b>
+      </div>
+      <footer>
+        <nav aria-label="场景">
+          <button data-view="both">
+            <svg viewBox="0 0 24 24">
+              <rect x="2.5" y="4" width="19" height="16" rx="3" />
+              <path d="M12 4V20" /></svg
+            >双景
+          </button>
+          <button data-view="village">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M6 8Q2 6 2 3Q6 3 8 5M18 8Q22 6 22 3Q18 3 16 5M6 12C1 9 7 2 10 5Q12 1 15 5C20 4 21 10 18 12V15A6 6 0 0 1 6 15ZM6 12Q0 11 2 16L6 15M18 12Q24 11 22 16L18 15M10 13V14M14 13V14"
+              /></svg
+            >羊村
+          </button>
+          <button data-view="castle">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M3 21V9L6 3L9 9V12H15V9L18 3L21 9V21ZM3 9H9M15 9H21M10 21V18A2 2 0 1 1 14 18V21"
+              /></svg
+            >狼堡
+          </button>
+          <button data-view="figures">
+            <svg viewBox="0 0 24 24">
+              <circle cx="9" cy="8" r="4" />
+              <path d="M2 20V18C2 13 16 13 16 18V20M16 5C20 5 20 11 16 11M18 15Q22 15 22 20" /></svg
+            >角色
+          </button>
+        </nav>
+        <div class="help">拖动旋转　·　滚轮缩放</div>
+      </footer>
+      <dialog id="reference">
+        <button aria-label="关闭" id="close">×</button>
+        <h2>图像参考</h2>
+        <p>《喜羊羊与灰太狼》早期造型研究。点击图名可打开公开参考图。</p>
+        <section></section>
+        <p>
+          转载图未标注完整集数。按可见轮廓和比例制作，景深、光照为展示设置。背面、室内和两地相对位置没有可靠依据，未作复原。
+        </p>
+        <h3>下载静态模型</h3>
+        <div id="downloads"></div>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
