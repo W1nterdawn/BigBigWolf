@@ -14,5 +14,7 @@
   "devDependencies": {
     "vite": "^7.3.8"
   },
-  "private": true
+  "private": true,
+  "author": "W1nterdawn",
+  "license": "SEE LICENSE IN LICENSE"
 }

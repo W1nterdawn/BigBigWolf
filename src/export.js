@@ -22,7 +22,15 @@ export async function saveModel(root, fileName) {
     }
   })
   model.scale.setScalar(0.01)
-  const data = await new GLTFExporter().parseAsync(model, { binary: true })
+  const exporter = new GLTFExporter()
+  exporter.register((writer) => ({
+    afterParse() {
+      writer.json.asset.copyright =
+        '三维项目原作者 W1nterdawn · https://github.com/W1nterdawn/BigBigWolf · ' +
+        '动画原作《喜羊羊与灰太狼》· 导演 黄伟明 · 编剧 原创动力创作组 · 出品 广东原创动力文化传播有限公司'
+    },
+  }))
+  const data = await exporter.parseAsync(model, { binary: true })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }))
   link.download = fileName + '.glb'
