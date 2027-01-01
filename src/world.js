@@ -1,7 +1,7 @@
 import { figures } from './figures.js'
 import * as T from 'three'
 import { paint, ball, group, batch, rand, mesh } from './kit.js'
-import { village } from './village.js'
+import { town } from './town.js'
 import { castle } from './castle.js'
 
 function sky(night) {
@@ -28,8 +28,8 @@ function sky(night) {
   )
   return texture
 }
-function ground(p, night) {
-  const c = night ? 0x554764 : 0x80bf46
+function ground(p) {
+  const c = 0x554764
   const floor = mesh(p, new T.PlaneGeometry(5800, 3800, 50, 40), c, 0, -0.6, 740)
   floor.rotation.x = -Math.PI / 2
   floor.castShadow = false
@@ -38,8 +38,8 @@ function ground(p, night) {
     n = 84
   for (let j = 0; j <= n; j++) {
     const z = j * 30 - 940
-    const x = night ? Math.sin(z / 93) * Math.min(35, Math.abs(z) / 5) : Math.sin(z / 200) * 23
-    const w = night ? 40 + Math.abs(z) * 0.19 : 66 + Math.max(z, 0) * 0.19
+    const x = Math.sin(z / 93) * Math.min(35, Math.abs(z) / 5)
+    const w = 40 + Math.abs(z) * 0.19
     for (const d of [-1, 1]) verts.push(x + d * (w + rand() * 9), 0, z)
     const i = 2 * j
     if (j) indices.push(i - 2, i, i + 1, i - 2, i + 1, i - 1)
@@ -48,15 +48,15 @@ function ground(p, night) {
   geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  mesh(p, geo, night ? 0x9e8093 : 0xfac377, 0, 0, 0).castShadow = false
+  mesh(p, geo, 0x9e8093, 0, 0, 0).castShadow = false
 }
 export function world(night) {
   const scene = new T.Scene()
   scene.background = sky(night)
-  scene.fog = new T.Fog(night ? 0x8b80b3 : 0xc3edff, 1700, night ? 2900 : 2530)
+  scene.fog = new T.Fog(night ? 0x8b80b3 : 0xc3edff, night ? 1700 : 935, night ? 2900 : 1740)
   const p = group(scene, 0, 0, 0, 0, 1, '环境')
-  ground(p, night)
   if (night) {
+    ground(p)
     const moon = new T.MeshBasicMaterial({ color: 0xfff5ce, fog: false })
     ball(p, moon, -76, 558, -595, 245, 245, 50, 80).castShadow = false
   }
@@ -87,27 +87,6 @@ export function world(night) {
       ).castShadow = false
     }
   }
-  if (!night) {
-    // Low clusters model the two grass verges visible in the gate still.
-    for (let i = 0; i < 300; i++) {
-      const z = rand() * 645 + 10,
-        x = (i % 2 ? 1 : -1) * (112 + rand() * 550 + z * 0.22)
-      for (const dx of [-1, 0, 1]) {
-        const blade = ball(
-          p,
-          i % 3 === 0 ? 0xa0cb44 : 0x649c32,
-          x + dx * 3,
-          1,
-          z,
-          1.9,
-          4 + rand() * 6,
-          2.1,
-          6,
-        )
-        blade.rotation.z = -dx * 0.6
-      }
-    }
-  }
   const hemi = new T.HemisphereLight(
     night ? 0xdde3ff : 0xfffafa,
     night ? 0x957cb0 : 0xffecd1,
@@ -127,26 +106,36 @@ export function world(night) {
   rim.position.set(320, 400, -600)
   scene.add(rim)
   batch(p)
-  const model = night ? castle(scene) : village(scene)
+  const content = night ? { model: castle(scene) } : town(scene)
   return {
     scene,
-    model,
+    ...content,
     night,
-    camera: new T.PerspectiveCamera(35, 1, 5, 5600),
-    yaw: night ? 0.19 : -0.15,
-    pitch: night ? 0.045 : 0.095,
+    camera: new T.PerspectiveCamera(35, 1, 1, 5600),
+    yaw: night ? 0.19 : -0.09,
+    pitch: night ? 0.045 : 0.51,
     zoom: 1,
   }
 }
 export function compose(w, aspect) {
-  const { night, camera, yaw, pitch, zoom } = w
-  const height = w.portrait
-    ? Math.max(228, 273 / aspect)
-    : night
-      ? Math.max(874, 387 / aspect)
-      : Math.max(615, Math.min(1010, 728 / aspect))
-  const target = w.portrait ? new T.Vector3(0, 66, 0) : new T.Vector3(night ? 0 : -22, night ? 272 : 170, 0)
-  const r = w.portrait ? 422 : night ? 1410 : 1240
+  const { camera, yaw, pitch, zoom } = w
+  if (w.places) {
+    const place = w.place
+    const { x, z } = place?.root.position ?? { x: 0, z: 22 }
+    const target = new T.Vector3(x, place?.height ?? 29, z + (place?.z ?? 0))
+    const width = place?.width ?? (aspect < 0.85 ? 705 : 840)
+    const height = Math.max(place ? width * 0.98 : 545, width / aspect)
+    const r = place ? width * 1.12 : 930
+    camera.aspect = aspect
+    camera.fov = (2 * Math.atan(height / (2 * r * zoom)) * 180) / Math.PI
+    camera.position.setFromSphericalCoords(r, Math.PI / 2 - pitch, yaw).add(target)
+    camera.lookAt(target)
+    camera.updateProjectionMatrix()
+    return
+  }
+  const height = w.portrait ? Math.max(228, 273 / aspect) : Math.max(874, 387 / aspect)
+  const target = w.portrait ? new T.Vector3(0, 66, 0) : new T.Vector3(0, 272, 0)
+  const r = w.portrait ? 422 : 1410
   camera.aspect = aspect
   camera.fov = (2 * Math.atan(height / 2 / r / zoom) * 180) / Math.PI
   camera.position.setFromSphericalCoords(r, Math.PI / 2 - pitch, yaw).add(target)

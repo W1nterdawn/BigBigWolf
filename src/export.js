@@ -7,7 +7,7 @@ export async function saveModel(root, fileName) {
   model.name = root.name
   root.updateWorldMatrix(true, true)
   const matrix = new Matrix4()
-  root.traverse((obj) => {
+  root.traverseVisible((obj) => {
     if (!obj.isMesh || obj.material.transparent) return
     const count = obj.isInstancedMesh ? obj.count : 1
     for (let i = 0; i < count; i++) {

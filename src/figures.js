@@ -4,51 +4,13 @@ const white = 0xfffdf6,
   ink = 0x1f1821,
   skin = 0xffd7a8,
   navy = 0x204a95,
-  fur = 0x66626c
-function eye(p, x, y, z, r, look) {
-  ball(p, ink, x, y, z, r + 0.64, r + 0.64, 4, 32)
-  ball(p, white, x, y, z + 0.6, r, r, 4.7, 32)
-  ball(p, ink, x + look, y + 0.7, z + 4.3, r * 0.54, r * 0.57, 2.5, 28)
-  ball(p, white, x + look + 1.6, y + 2.5, z + 6.7, 1.8, 1.8, 1, 16)
-}
-function smile(p, x, y, z, w, fangs) {
-  const g = group(p, x, y, z, 0, w / 30)
-  face(
-    g,
-    fangs ? ink : 0x8b3643,
-    0,
-    0,
-    0,
-    [
-      [-15, 4],
-      [-7, 3],
-      [7, 3],
-      [15, 4],
-      [14, -2],
-      [11, -7],
-      [6, -10],
-      [0, -11],
-      [-6, -10],
-      [-11, -7],
-      [-14, -2],
-    ],
-    1,
-    0.6,
-  )
-  ball(g, 0xf99278, 0, -6.6, 2, 9.6, 3.9, 1, 24)
-  if (fangs) {
-    curve(
-      g,
-      white,
-      [
-        [-14, 3, 2],
-        [0, 2.1, 2],
-        [14, 3, 2],
-      ],
-      0.86,
-    )
-    for (const d of [-1, 1]) rod(g, white, [d * 12, 3, 2], [d * 11, -1, 2], 1.25, 0.08)
-  }
+  fur = 0x717171
+function eye(p, x, y, z, r, wolf = false) {
+  ball(p, ink, x, y, z, r + 0.65, r + 0.65, 3, 36)
+  ball(p, white, x, y, z + 0.58, r, r, 3.5, 36)
+  const pupil = wolf ? 1.95 : r * 0.53
+  ball(p, ink, x, y, z + 4, pupil, pupil, 0.85, 32)
+  if (!wolf) ball(p, white, x - 2.6, y + 2.5, z + 4.88, 1.25, 1.25, 0.32, 16)
 }
 function sheep(p) {
   const s = group(p, 58, 0, 0, -0.03, 1, '喜羊羊')
@@ -72,21 +34,21 @@ function sheep(p) {
     ball(s, skin, d * 25, 28, 6, 3.6, 4, 3.6)
     for (let i = 0; i < 3; i++) ball(s, skin, d * (23 + i * 2), 25, 7, 1.36, 3.1, 1.9)
   }
-  ball(s, white, 0, 38, 0, 22, 22, 18, 32)
+  ball(s, white, 0, 38, 0, 23.4, 23, 19, 32)
   for (let i = 0; i < 13; i++) {
     const a = (i * tau) / 13
-    ball(s, white, 16 * cos(a), 37 + 16 * sin(a), 1, 8, 9, 13, 18)
+    ball(s, white, 16 * cos(a), 37 + 16 * sin(a), 1, 8, 9, 10, 18)
   }
   ring(s, navy, 0, 53, 0, 16, 2.9)
   ball(s, 0xffb71f, 0, 48, 20, 6.7, 6.8, 6, 32)
   ball(s, ink, 0, 48, 25.9, 2, 2, 0.6)
   rod(s, ink, [0, 48, 26], [1, 43, 24.6], 0.75)
-  const head = group(s, 0, 88, 0)
-  ball(head, white, 0, 2, -4, 40, 39, 31, 48)
-  ball(head, skin, 0, -5, 7, 36, 30, 27, 48)
+  const head = group(s, 0, 92, 0)
+  ball(head, white, 0, 2, -5, 40, 39, 30, 48)
+  ball(head, skin, 0, -6, 9, 36, 32, 27, 48)
   for (const d of [-1, 1]) {
     ball(head, skin, d * 43, 6, 5, 10, 5, 5).rotation.z = -d * 0.36
-    const point = (t) => [d * (26 + 28 * t), 22 + 25 * t - 13 * t * t, 3]
+    const point = (t) => [d * (26 + 28 * t), 22 + 28 * t - 14 * t * t, 3]
     for (let j = 0; j < 15; j++)
       rod(
         head,
@@ -98,49 +60,79 @@ function sheep(p) {
         16,
       )
     ball(head, 0x66331c, ...point(1), 1.4)
-    for (let i = 0; i <= 10; i++) {
-      const a = i * 0.225
-      ball(head, white, d * 36 * sin(a), 36 * cos(a) + 1, 8, 10.5, 11, 16, 28)
-      ball(head, white, d * 32 * sin(a), 29 * cos(a) + 1, 16, 8.2, 8.2, 10.4, 24)
-    }
-    eye(head, d * 13.7, 0, 32.9, 8.8, 1)
+    eye(head, d * 14, -3, 35.2, 8.2)
     curve(
       head,
       ink,
       [
-        [8 * d, 12, 29],
-        [14 * d, 14, 28],
-        [20 * d, 13, 24],
+        [d * 8, 9.5, 31.8],
+        [d * 15, 10.4, 29.8],
+        [d * 21, 9.3, 27],
       ],
-      1.05,
+      1,
     )
+    ball(head, 0xffae97, d * 21, -11, 30, 3.8, 1.3, 1)
   }
-  ball(head, white, -2, 25, 24, 13, 10, 9, 32)
+  // A single scalloped fleece frames the cheeks, with one curl over the forehead.
+  const edge = (outer) => {
+    const pts = []
+    for (let i = -140; i <= 140; i++) {
+      const a = (i / 140) * 2.31
+      const r = (outer ? 45 : 28) + (outer ? 1 : -1) * 1.9 * Math.abs(sin(a * 12.3))
+      pts.push([r * sin(a), r * cos(a) + (outer ? 1 : -4)])
+    }
+    return pts
+  }
+  const outer = edge(true),
+    inner = edge(false)
+  const end = (i, d) => {
+    const [x, y] = outer[i],
+      [u, v] = inner[i]
+    const mid = [(x + u) / 2, (y + v) / 2]
+    return Array.from({ length: 11 }, (_, k) => {
+      const a = (PI * (k + 1)) / 12
+      return [mid[0] + (x - mid[0]) * cos(a) - d * 4 * sin(a), mid[1] + (y - mid[1]) * cos(a) - 6 * sin(a)]
+    })
+  }
+  const outline = [...outer, ...end(280, 1), ...inner.slice().reverse(), ...end(0, -1).reverse()]
+  face(head, white, 0, 0, 1, outline, 25, 1.25)
   curve(
     head,
-    white,
-    [
-      [-5, 24, 28],
-      [0, 20, 29],
-      [6, 21, 29],
-      [10, 26, 28],
-    ],
-    3.1,
+    0x4a3932,
+    [...outline, outline[0]].map(([x, y]) => [x, y, 27.25]),
+    0.46,
+    550,
   )
+  ball(head, white, 0, 25, 27, 13, 12, 7, 40)
   curve(
     head,
-    0xaecccf,
+    0x62463f,
     [
-      [1, 26, 33],
-      [2, 24, 33],
-      [6, 23, 32],
-      [9, 25, 31],
+      [-11, 31, 31],
+      [-11, 23, 33],
+      [-6, 16, 32],
+      [1, 14, 32],
+      [9, 16, 32],
+      [12, 23, 31],
+      [8, 20, 33],
+      [5, 21, 34],
+      [4, 26, 34],
     ],
-    0.7,
+    0.57,
+    48,
   )
-  ball(head, ink, 0, -8, 34, 5.9, 3.9, 3.6, 24)
-  ball(head, white, -2, -7, 37.4, 1.4, 0.8, 0.6)
-  smile(head, 0, -20, 32, 24, false)
+  ball(head, ink, 0, -14, 36, 6.4, 4, 2.5, 32)
+  ball(head, white, -2.9, -13, 38.1, 1.54, 1, 0.6)
+  curve(
+    head,
+    ink,
+    [
+      [-11, -22, 30],
+      [0, -23, 32.3],
+      [11, -22, 30],
+    ],
+    0.73,
+  )
   batch(s)
 }
 function wolf(p) {
@@ -248,43 +240,69 @@ function wolf(p) {
       9,
       1.8,
     )
-    eye(h, 19 * d, 7, 33, 10.6, 2.6)
-    curve(
+    eye(h, 19 * d, 3, 35.1, 10.1, true)
+    face(
       h,
       ink,
-      [
-        [d * 9, 20, 29],
-        [d * 18, 23, 25.5],
-        [d * 25, 19, 24],
-      ],
-      2.15,
+      0,
+      0,
+      37,
+      xy([
+        [7, 10],
+        [29, 17],
+        [29, 20],
+        [7, 13],
+      ]),
+      1,
+      0.48,
     )
     for (let k = 0; k < 4; k++) {
-      const x = d * (6 + 7 * k)
-      const y = -13 - 31 * Math.sqrt(1 - (x / 41) ** 2 - (10 / 33) ** 2)
-      rod(h, ink, [x, y + 2, 13], [x + d * 1.4, y - 3, 16], 0.62)
+      const x = d * (6 + 6 * k)
+      const y = -13 - 31 * Math.sqrt(1 - (x / 41) ** 2 - (14 / 33) ** 2)
+      rod(h, ink, [x, y + 2, 21], [x + d * 1.4, y - 3, 13], 0.62)
     }
   }
-  ball(h, ink, 0, -4, 37, 9, 5.3, 5, 32)
-  ball(h, white, -3, -3, 41.6, 2.5, 1.39, 0.7)
-  smile(h, 0, -20, 36, 36, true)
+  ball(h, ink, 0, -8, 37, 9, 5.3, 5, 32)
+  ball(h, white, -3, -7, 41.6, 2.5, 1.39, 0.7)
+  const grin = (x) => {
+    const y = -27 + 0.009 * x * x
+    return [x, y, 3.5 + 33 * Math.sqrt(1 - (x / 41) ** 2 - ((y + 13) / 31) ** 2)]
+  }
+  curve(h, ink, [-25, -21, -14, -6, 0, 6, 14, 21, 25].map(grin), 0.54, 42)
+  for (const d of [-1, 1]) {
+    const [x, y, z] = grin(d * 18)
+    face(
+      h,
+      white,
+      x,
+      y,
+      z + 1.7,
+      [
+        [-1.7, 0],
+        [1.7, 0],
+        [-d, 4.4],
+      ],
+      0.8,
+      0.18,
+    )
+  }
   const seam = (t) => {
-    const x = -36 + 13 * t,
-      y = 7 - 32 * t
+    const x = -34 + 12 * t,
+      y = 6 - 31 * t
     const z = Math.max(
       36 * Math.sqrt(Math.max(0, 1 - (x / 48) ** 2 - (y / 41) ** 2)),
       3 + 33 * Math.sqrt(Math.max(0, 1 - (x / 41) ** 2 - ((y + 13) / 31) ** 2)),
     )
     return [x, y, z + 0.35]
   }
-  curve(h, ink, [0, 0.3, 0.6, 1].map(seam), 0.91)
+  curve(h, ink, [0, 0.3, 0.6, 1].map(seam), 0.61)
   for (let i = 0; i < 6; i++) {
     const [x, y, z] = seam(0.07 + i * 0.16)
-    rod(h, ink, [x - 3, y - 1, z - 1.6], [x + 3, y + 1, z + 2.2], 0.75)
+    rod(h, ink, [x - 3, y - 1, z - 1.6], [x + 3, y + 1, z + 2.2], 0.55)
   }
-  const cap = group(h, -5, 37, 9)
-  cap.rotation.z = 0.27
-  cap.rotation.x = 0.32
+  const cap = group(h, -4, 38, 12)
+  cap.rotation.z = 0.24
+  cap.rotation.x = 0.43
   ball(cap, 0xffac81, 0, -1, 0, 27, 6, 22, 36)
   ball(cap, 0xe96023, 0, 2, 0, 27, 10, 21, 36)
   ball(cap, 0xffd86a, 8, 7.4, 7, 11, 4.9, 10, 28)

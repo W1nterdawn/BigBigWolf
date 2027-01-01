@@ -1,12 +1,14 @@
-# 青青草原 3D
+# 青青草原
 
-用 Three.js 对照《喜羊羊与灰太狼》早期画面，重建羊村入口、狼堡和[两位主角](renders/figures.png)。
+[在线浏览](https://bigbigwolf.gnep-aij.chatgpt.site/) · 用 Three.js 对照《喜羊羊与灰太狼》早期动画画面搭建羊村和狼堡。村内道路与建筑间距为展示布局。
 
-![羊村入口与狼堡](renders/grassland.png)
+![羊村全景](renders/grassland.png)
+
+点击建筑或打开地点菜单查看近景。拖动旋转，滚轮或双指缩放，可保存图片和下载 GLB。
+
+本地运行需要 Node.js 22.12+。
 
 ```sh
 npm ci
 npm run dev
 ```
-
-使用 Node.js 22.12+。拖动旋转，滚轮或双指缩放。点击「参考资料」可查看[图源与复原范围](REFERENCES.md)并下载 GLB 模型。
