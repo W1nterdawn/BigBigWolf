@@ -1,4 +1,5 @@
 import { castleRooms, stairs, hallHeight, passages } from './castle-plan.js'
+import { castleZ, castleScale, gateZ, doorZ, overlookZ, verge } from './route.js'
 // Widths, depths and doorway points are in each building's local coordinates.
 export const entrances = {
   大肥羊学校: ['school', 0, 88, 18],
@@ -200,13 +201,13 @@ export function layout(view) {
       starts[name] = spawn(at.x, at.z, -a, 0.17)
     }
   }
-  // Keep the central gate traversable via an explicit step across the closed bars.
   for (const s of [-1, 1]) {
+    boxes.push(rect(s * 192, 235, 356, 11))
     boxes.push(rect(0, 8 + s * 81.5, 33, 10))
     boxes.push(rect(74 + s * 31.4, -93, 29, 3, -s * 0.99))
     for (const k of [-1, 1]) boxes.push(rect(-275 + 20 * s, -253 + 20 * k, 8, 8))
   }
-  boxes.push(rect(0, 236, 740, 10), rect(-39, 192, 24, 25), rect(51, 189, 19, 20))
+  boxes.push(rect(-39, 192, 24, 25), rect(51, 189, 19, 20), rect(0, castleZ, 146, 44))
   circles.push(
     [74, -133, 12],
     [-99, 168, 6],
@@ -217,7 +218,10 @@ export function layout(view) {
     [139, 150, 4],
     [-104, 261, 8],
   )
-  doors.push({ x: 0, z: 236, room: 'gate', label: '羊村大门', range: 36 })
+  doors.push({ x: 0, z: doorZ, room: 'hall', label: '狼堡', range: 107 * castleScale })
+  starts.狼堡 = spawn(0, overlookZ, Math.PI, 0.27)
+  starts.狼堡出口 = spawn(0, castleZ - 69, 0, 0.08)
+  starts.通往狼堡 = spawn(0, gateZ - 63, Math.PI, 0.08)
   starts.羊村大门 = spawn(0, 302, 0, 0.14)
   starts.足球场 = spawn(30, 69, -0.32, 0)
   starts.水塔 = spawn(-269, -192, -0.1, 0.57)
@@ -226,7 +230,8 @@ export function layout(view) {
     circles,
     doors,
     starts,
-    bounds: [-363, 363, -277, 369],
+    verge,
+    bounds: [-363, 363, -277, castleZ - 68 * castleScale],
     radius: 3.2,
     eye: 16,
     speed: 49,
@@ -238,8 +243,9 @@ export function layout(view) {
 function resolve(map, p) {
   const [left, right, back, front] = map.bounds
   const r = map.radius
-  p.x = clamp(p.x, left, right)
   p.z = clamp(p.z, back, front)
+  const edge = map.verge?.(p.z)
+  p.x = clamp(p.x, edge ? -edge : left, edge ?? right)
   for (const box of map.boxes) {
     const dx = p.x - box.x,
       dz = p.z - box.z
@@ -293,7 +299,7 @@ export function nearby(map, p) {
     if (hypot(dx, dz) > d.range) return false
     if (d.yaw !== undefined && !d.back && dx * sin(p.heading) - dz * cos(p.heading) < -0.01) return false
     if (d.back) return dx * sin(p.heading) - dz * cos(p.heading) > 0.2 * hypot(dx, dz)
-    return d.room !== 'gate' || dz * cos(p.heading) < 0
+    return true
   })
 }
 

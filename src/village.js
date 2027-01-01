@@ -203,9 +203,12 @@ function pillar(p, d) {
     )
   }
 }
-function gate(p) {
-  const g = group(p, 0, 0, 0, 0, 1, '羊村铁门')
+// Attach the leaves after static batching so the bars can pivot together.
+export function gateLeaves(p) {
+  const leaves = []
   for (const d of [-1, 1]) {
+    const hinge = group(p, d * 65, 0, 15, 0, 1, '羊村铁门')
+    const g = group(hinge, -d * 65, 0, -15)
     const height = (x) => 121 - 14 * (x / 63) ** 2
     for (let i = 0; i < 6; i++) {
       const x = i * 12 + 3,
@@ -219,8 +222,20 @@ function gate(p) {
       3.7,
     )
     box(g, iron, d * 33, 3, 15, 66, 5, 6, 1)
-    pillar(g, d)
+    batch(hinge)
+    // The static shadow map cannot follow the swinging leaves.
+    hinge.traverse((part) => {
+      part.castShadow = false
+    })
+    leaves.push({ hinge, d })
   }
+  return (amount) => {
+    for (const { hinge, d } of leaves) hinge.rotation.y = (d * amount * Math.PI) / 2
+  }
+}
+function gate(p) {
+  const g = group(p)
+  for (const d of [-1, 1]) pillar(g, d)
   sign(g)
 }
 function fence(p, d) {

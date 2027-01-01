@@ -1,3 +1,4 @@
+import { gateZ, doorZ, overlookZ, opening, pathAt, bearing, dusk } from '../src/route.js'
 import { stairs, hallHeight } from '../src/castle-plan.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -28,18 +29,53 @@ test('walking diagonally has the same speed as walking straight', () => {
   move(village, p, 1, 1, 0.12)
   assert.ok(Math.abs(Math.hypot(p.x - village.start.x, p.z - village.start.z) - village.speed * 0.12) < 1e-6)
 })
-test('gate and castle entrances block movement until interaction', () => {
-  const p = { ...village.starts.羊村大门 }
-  move(village, p, 0, 1, 2, true)
-  assert.ok(p.z > 241)
-  assert.equal(nearby(village, p)?.room, 'gate')
-  p.heading = Math.PI
+test('the same outdoor map permits a round trip from inside the gate to the castle door', () => {
+  const p = { ...village.starts.通往狼堡 }
+  const original = p.z
+  assert.ok(original < gateZ)
+  assert.equal(opening(p.x, p.z), 0)
+  move(village, p, 0, 1, (gateZ - original) / village.speed)
+  assert.equal(opening(p.x, p.z), 1)
   assert.equal(nearby(village, p), undefined)
-  const castle = layout({}),
-    c = { ...castle.start }
-  move(castle, c, 0, 1, 6, true)
-  assert.equal(c.z, 68)
-  assert.equal(nearby(castle, c)?.room, 'hall')
+  move(village, p, 0, 1, 14, true)
+  assert.ok(p.z < doorZ && p.z > doorZ - 8)
+  assert.equal(nearby(village, p)?.room, 'hall')
+  assert.equal(opening(p.x, p.z), 0)
+  const back = { ...village.starts.狼堡出口 }
+  assert.ok(back.heading === 0 && !nearby(village, back))
+  move(village, back, 0, 1, (back.z - original) / village.speed)
+  assert.ok(Math.abs(back.z - original) < 1e-6)
+})
+
+test('the gate opens from both sides, but sprinting through the fence is blocked', () => {
+  for (const d of [-1, 1]) {
+    const p = { x: d * 26, z: gateZ + 55, heading: 0 }
+    move(village, p, 0, 1, 1, true)
+    assert.ok(p.z > gateZ)
+    assert.equal(opening(0, gateZ + d * 34), opening(0, gateZ - d * 34))
+    assert.ok(boomLimit(village, { x: p.x, z: gateZ + 30, heading: Math.PI }, 45, false) < 30)
+  }
+  assert.equal(boomLimit(village, { x: 0, z: gateZ + 10, heading: Math.PI }, 45, false), 45)
+})
+
+test('the route fits both straight walking and its curved centerline and stays inside the terrain', () => {
+  for (let z = gateZ; z < doorZ; z += 2) {
+    const { x, half } = pathAt(z)
+    assert.ok(Math.abs(x) <= half && Math.abs(x) + half <= village.verge(z))
+    assert.ok(dusk(z) >= 0 && dusk(z) <= 1)
+  }
+  assert.ok(Math.abs(village.starts.狼堡.z - overlookZ) < 1e-6)
+  assert.equal(dusk(doorZ), 1)
+  assert.equal(dusk(gateZ), 0)
+})
+
+test('outdoor guidance aims through the gate, and looks back from the castle', () => {
+  const p = { ...village.start }
+  const guide = bearing(p, false)
+  p.heading = guide.heading
+  move(village, p, 0, 1, Math.hypot(p.x, p.z - gateZ) / village.speed)
+  assert.ok(Math.abs(p.x) < 1e-6 && Math.abs(p.z - gateZ) < 1e-6)
+  assert.ok(Math.abs(bearing(village.starts.狼堡出口, true).heading) < 1e-6)
 })
 test('hall passages lead to the kitchen and lab', () => {
   const map = layout({ id: 'hall' })

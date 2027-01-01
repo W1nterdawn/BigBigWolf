@@ -18,7 +18,8 @@ import {
   batch,
   paint,
 } from './kit.js'
-import { village } from './village.js'
+import { village, gateLeaves } from './village.js'
+import { dusk } from './route.js'
 import { happy, beauty, lazy, strong, elder, school } from './buildings.js'
 
 // The panorama establishes the school, water tower and field. Individual
@@ -117,7 +118,15 @@ function terrain(p) {
   )
   texture.wrapS = texture.wrapT = T.RepeatWrapping
   texture.repeat.set(8, 8)
-  const base = mesh(p, new T.PlaneGeometry(4000, 4000), new T.MeshStandardMaterial({ map: texture }), 0, 0, 0)
+  const ground = new T.PlaneGeometry(4000, 4000, 1, 96)
+  const colors = [],
+    night = new T.Color(0x655583)
+  for (let i = 0; i < ground.attributes.position.count; i++) {
+    const mix = dusk(-ground.attributes.position.getY(i))
+    colors.push(...new T.Color(0xffffff).lerp(night, mix).toArray())
+  }
+  ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const base = mesh(p, ground, new T.MeshStandardMaterial({ map: texture, vertexColors: true }), 0, 0, 0)
   base.rotation.x = -PI / 2
   base.castShadow = false
   for (let i = 0; i < 38; i++) {
@@ -126,7 +135,7 @@ function terrain(p) {
     ball(
       p,
       pick([0x7ebd38, 0x8fc449, 0x6fb83d]),
-      r * cos(a),
+      sin(a) > 0 ? Math.sign(cos(a)) * Math.max(493, Math.abs(r * cos(a))) : r * cos(a),
       -42,
       r * sin(a),
       300,
@@ -145,9 +154,10 @@ function terrain(p) {
     const x = rand() * 840 - 420,
       z = rand() * 730 - 340
     if (Math.abs(x) < 87 && z < 290) continue
+    const shift = Math.abs(x) < 38 ? 55 : 0
     const c = pick([white, 0xffe886, 0xff967d])
     for (let j = 0; j < 5; j++) {
-      const xx = x + rand() * 11,
+      const xx = x + shift + rand() * 11,
         zz = z + rand() * 7
       ball(p, 0x70ac32, xx, 0.45, zz, 1.65, 1.4, 1.65, 6)
       if (j < 3) ball(p, c, xx, 2, zz, 0.92, 0.78, 0.92, 6)
@@ -156,8 +166,7 @@ function terrain(p) {
 }
 function streets(p) {
   road(p, 32, [
-    [5, 495],
-    [-11, 329],
+    [0, 240],
     [0, 212],
     [21, 139],
     [74, 80],
@@ -304,6 +313,7 @@ export function town(scene) {
   entrance.scale.setScalar(0.23)
   entrance.position.z = 235
   add('羊村大门', entrance, 194, 36, -0.1, 0.14)
+  const openGate = gateLeaves(entrance)
   for (const [name, build, x, z, yaw, scale, width, y, angle] of buildings) {
     const root = group(model, x, 0, z, yaw, scale, name)
     build(root)
@@ -322,5 +332,5 @@ export function town(scene) {
   const water = group(model, -275, 0, -253, 0, 1, '水塔')
   tower(water)
   add(water.name, water, 188, 57, 0.08, 0.38)
-  return { model, places, landscape: park.userData }
+  return { model, places, openGate, landscape: park.userData }
 }

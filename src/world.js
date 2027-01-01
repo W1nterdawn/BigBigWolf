@@ -2,6 +2,8 @@ import * as T from 'three'
 import { paint, ball, group, batch, rand, mesh } from './kit.js'
 import { town } from './town.js'
 import { castle } from './castle.js'
+import { trail } from './trail.js'
+import { dusk, opening, smooth } from './route.js'
 
 function sky(night) {
   const texture = paint(
@@ -48,6 +50,65 @@ function ground(p) {
   geo.setIndex(indices)
   geo.computeVertexNormals()
   mesh(p, geo, 0x9e8093, 0, 0, 0).castShadow = false
+}
+function connect(view, hemi, sun, rim) {
+  const { scene, landscape, openGate } = view
+  const { end, moon, halos } = trail(scene, landscape)
+  const day = scene.background
+  const night = sky(true)
+  const blend = paint(() => {}, 768, 768)
+  blend.generateMipmaps = false
+  blend.minFilter = T.LinearFilter
+  const ctx = blend.image.getContext('2d')
+  const light = [hemi, sun, rim, scene.fog].map((object, i) => ({
+    object,
+    from: i === 3 ? new T.Color(0x9fdaff) : object.color.clone(),
+    to: new T.Color([0xdde3ff, 0xcecbff, 0xb9b4fd, 0x8076ad][i]),
+  }))
+  const ground = hemi.groundColor.clone(),
+    violet = new T.Color(0x957cb0)
+  moon.material.transparent = true
+  moon.material.fog = false
+  let last = -1
+  view.outdoors = (pos) => {
+    const z = pos?.z ?? 0
+    openGate(pos ? opening(pos.x, z) : 0)
+    const mix = dusk(z)
+    const phase = Math.round(90 * mix)
+    if (phase !== last) {
+      last = phase
+      if (phase === 0 || phase === 90) scene.background = phase ? night : day
+      else {
+        ctx.globalAlpha = 1
+        ctx.drawImage(day.image, 0, 0, 768, 768)
+        ctx.globalAlpha = mix
+        ctx.drawImage(night.image, 0, 0, 768, 768)
+        blend.needsUpdate = true
+        scene.background = blend
+      }
+      for (const { object, from, to } of light) object.color.lerpColors(from, to, mix)
+      hemi.groundColor.lerpColors(ground, violet, mix)
+      hemi.intensity = 1.42 - 0.14 * mix
+      sun.intensity = 2.16 - 0.51 * mix
+      rim.intensity = 1.25 + 0.9 * mix
+      for (const halo of halos) halo.material.opacity = mix
+    }
+    moon.material.opacity = smooth(685, 1040, z)
+    moon.visible = moon.material.opacity > 0
+    // The distant end of the trail stays beyond the fog until it comes into view.
+    const haze = smooth(100, 410, z)
+    scene.fog.near = 935 - haze * 685
+    scene.fog.far = 1740 - haze * 980
+    end.visible = z > 365
+    // Bake each of the two shadow areas only when entering it.
+    const offset = z > 620 ? 940 : 0
+    if (sun.target.position.z !== offset) {
+      sun.position.z = 500 + offset
+      sun.target.position.z = offset
+      view.ready = false
+    }
+  }
+  view.outdoors(null)
 }
 export function world(night) {
   const scene = new T.Scene()
@@ -106,7 +167,7 @@ export function world(night) {
   scene.add(rim)
   batch(p)
   const content = night ? { model: castle(scene) } : town(scene)
-  return {
+  const view = {
     scene,
     ...content,
     camera: new T.PerspectiveCamera(35, 1, 1, 5600),
@@ -114,6 +175,8 @@ export function world(night) {
     pitch: night ? 0.045 : 0.51,
     zoom: 1,
   }
+  if (!night) connect(view, hemi, light, rim)
+  return view
 }
 export function compose(w, aspect) {
   const { camera, yaw, pitch, zoom } = w

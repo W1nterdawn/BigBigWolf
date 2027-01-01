@@ -30,10 +30,17 @@ const outside = () => view === exterior
 const entry = () => entrances[exterior === village ? village.place?.name : '狼堡']
 const locations = $('locations')
 const help = document.querySelector('.help')
-const walk = createWalk(village, update, (id) => (id === 'exit' ? showExterior() : enter(id)))
+const walk = createWalk(village, update, (id) => (id === 'exit' ? showExterior() : enter(id)), region)
+function region(atCastle) {
+  document.body.classList.toggle('night', atCastle)
+  for (const b of document.querySelectorAll('[data-view]'))
+    b.setAttribute('aria-pressed', String((b.dataset.view === 'castle') === atCastle))
+}
 function mode(active) {
+  const outdoors = outside()
+  if (!active && (outdoors ? walk.atCastle : castleRooms[view.id])) exterior = castle ??= world(true)
   walk.active = active
-  if (outside()) showExterior(true)
+  if (outdoors) showExterior(true)
   else enter(view.id)
   resize()
 }
@@ -89,7 +96,10 @@ function resize() {
   update()
 }
 function menu(open) {
-  if (open) walk.halt()
+  if (open) {
+    walk.halt()
+    walk.overview()
+  }
   locations.hidden = !open
   walk.mouse.setMenu(open)
   $('jump').setAttribute('aria-expanded', String(open))
@@ -110,17 +120,24 @@ function placeGuide() {
   guide.rotation.y = exterior.yaw
   guide.scale.setScalar(tower ? 0.49 : door ? 0.14 : 0.22)
 }
-function showExterior(reset = false) {
+function showExterior(reset = false, destination = village.place?.name) {
+  const leavingFort = walk.active && !!castleRooms[view.id] && !reset
+  if (walk.active && exterior === castle) {
+    exterior = village
+    destination = leavingFort ? '狼堡出口' : '狼堡'
+    reset = true
+  } else if (leavingFort) {
+    destination = '狼堡出口'
+    reset = true
+  }
   view = exterior
   $('scenes').hidden = false
   $('places').hidden = view !== village
   for (const id of ['shots', 'exit', 'roomTitle']) $(id).hidden = true
-  document.body.classList.toggle('night', view === castle)
-  for (const b of document.querySelectorAll('[data-view]'))
-    b.setAttribute('aria-pressed', String((b.dataset.view === 'village') === (view === village)))
+  region(view === castle)
   const title = village.place?.name ?? '羊村全景'
   $('jump').querySelector('span').textContent = walk.active ? '地点' : title
-  for (const b of locations.children)
+  for (const b of locations.querySelectorAll('button'))
     b.setAttribute('aria-pressed', String(!walk.active && b.dataset.name === title))
   if (entry()) $('enter').querySelector('span').textContent = '进入' + (view === castle ? '狼堡' : title)
   help.textContent = entry()
@@ -130,7 +147,7 @@ function showExterior(reset = false) {
       : '拖动旋转 · 滚轮缩放'
   menu(false)
   placeGuide()
-  walk.show(view, reset, village.place?.name)
+  walk.show(view, reset, destination)
 }
 function focus(place) {
   Object.assign(village, { place, yaw: place?.angle ?? -0.09, pitch: place?.pitch ?? 0.51, zoom: 1 })
@@ -159,7 +176,7 @@ function enter(id) {
   $('roomTitle').hidden = $('exit').hidden = $('shots').hidden = false
   document.body.classList.toggle('night', view.dark)
   $('roomTitle').replaceChildren()
-  if (exterior === castle) {
+  if (castleRooms[id]) {
     for (const next of Object.keys(castleRooms)) {
       const b = button($('roomTitle'), castleRooms[next].title.split(' · ')[1], () => enter(next))
       b.setAttribute('aria-pressed', String(next === id))
@@ -182,8 +199,10 @@ for (const place of [null, ...village.places, { name: rooms.lab.title, room: 'la
   const name = place?.name ?? '羊村全景'
   const b = button(locations, name, () => {
     if (!place && walk.active) {
-      mode(false)
+      exterior = village
+      walk.active = false
       focus(null)
+      resize()
     } else if (place?.room) enter(place.room)
     else {
       focus(place)
@@ -201,6 +220,14 @@ for (const place of [null, ...village.places, { name: rooms.lab.title, room: 'la
   }
 }
 $('jump').onclick = () => menu(locations.hidden)
+const routeStart = button(locations, '通往狼堡', () => {
+  exterior = village
+  village.place = null
+  if (!walk.active) walk.active = true
+  showExterior(true, '通往狼堡')
+  resize()
+})
+routeStart.dataset.name = '通往狼堡'
 document.addEventListener('pointerdown', (e) => {
   if (!locations.hidden && !$('places').contains(e.target) && !$('radar').contains(e.target)) menu(false)
 })
@@ -224,6 +251,10 @@ for (const b of document.querySelectorAll('[data-view]'))
     if (b.dataset.view === 'village') {
       exterior = village
       focus(null)
+    } else if (walk.active) {
+      village.place = null
+      exterior = village
+      showExterior(true, '狼堡')
     } else {
       exterior = castle ??= world(true)
       showExterior(true)
@@ -327,7 +358,7 @@ canvas.onwheel = (e) => {
   else zoom(Math.exp(-e.deltaY * 0.001))
 }
 $('reset').onclick = () => {
-  if (walk.active) return walk.show(view, true)
+  if (walk.active) return walk.show(view, true, outside() && walk.atCastle ? '狼堡' : undefined)
   if (!outside()) shot(0)
   else if (view === village) focus(null)
   else Object.assign(view, { yaw: 0.19, pitch: 0.045, zoom: 1 })

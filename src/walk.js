@@ -1,8 +1,10 @@
+import { plan, overview } from './atlas.js'
 import { castleRooms, stairs } from './castle-plan.js'
 import * as T from 'three'
 import { createMouseLook } from './mouse-look.js'
 import { cameraSettings, createAim, stickResponse, touchDelta } from './controls.js'
 import { viewport } from './viewport.js'
+import { bearing, gateZ, doorZ, overlookZ } from './route.js'
 import { shade } from './kit.js'
 import { passage } from './portals.js'
 import { layout, move, nearby } from './navigation.js'
@@ -22,68 +24,6 @@ const controls = new Set([
   'ShiftLeft',
   'ShiftRight',
 ])
-
-// North-up map uses the actual path samples and building transforms.
-function plan(village) {
-  const paper = document.createElement('canvas')
-  paper.width = paper.height = 360
-  const ctx = paper.getContext('2d')
-  ctx.translate(180, 180)
-  ctx.scale(0.42, 0.42)
-  ctx.fillStyle = '#9ccc60'
-  ctx.fillRect(-440, -440, 880, 880)
-  ctx.fillStyle = '#63a347'
-  for (const [x, z, r] of village.landscape.trunks) {
-    ctx.beginPath()
-    ctx.arc(x, z, r + 11, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = '#ffe0a0'
-  for (const { width, points } of village.landscape.paths) {
-    ctx.lineWidth = width
-    ctx.beginPath()
-    for (const p of points) ctx.lineTo(p.x, p.z)
-    ctx.stroke()
-  }
-  ctx.fillStyle = '#6aa745'
-  ctx.fillRect(-48, -70, 96, 155)
-  ctx.lineWidth = 4
-  ctx.strokeStyle = '#f7fbd0'
-  ctx.strokeRect(-48, -70, 96, 155)
-  ctx.beginPath()
-  ctx.arc(0, 8, 16, 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.strokeStyle = '#446b52'
-  ctx.beginPath()
-  ctx.moveTo(-300, 235)
-  ctx.lineTo(300, 235)
-  ctx.stroke()
-  for (const { root, name, area } of village.places) {
-    if (area) continue
-    ctx.save()
-    ctx.translate(root.position.x, root.position.z)
-    ctx.rotate(-root.rotation.y)
-    const w = name === '大肥羊学校' ? 150 : name === '羊村大门' ? 45 : 73
-    const h = name === '羊村大门' ? 22 : 58
-    ctx.fillStyle =
-      {
-        喜羊羊家: '#ffc43a',
-        美羊羊家: '#ff8da4',
-        懒羊羊家: '#b57143',
-        沸羊羊家: '#507bb0',
-        慢羊羊家: '#7c9ebb',
-        水塔: '#8997a9',
-      }[name] ?? '#ec8152'
-    ctx.strokeStyle = '#fff5da'
-    ctx.lineWidth = 7
-    ctx.lineJoin = 'round'
-    ctx.strokeRect(-w / 2, -h / 2, w, h)
-    ctx.fillRect(-w / 2, -h / 2, w, h)
-    ctx.restore()
-  }
-  return paper
-}
 
 function enclosure(view) {
   // Neutral surfaces close the open model for 360° viewing only.
@@ -109,7 +49,7 @@ function enclosure(view) {
   return g
 }
 
-export function createWalk(village, update, travel) {
+export function createWalk(village, update, travel, region) {
   let active = false,
     current,
     route,
@@ -126,6 +66,24 @@ export function createWalk(village, update, travel) {
     portal
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const aim = createAim()
+  let atCastle = false,
+    returning = false
+  const guide = $('findExit')
+  const pointer = guide.querySelector('.compass')
+  const label = guide.querySelector('span')
+  function guideRoute(force = false) {
+    const castle = pos.z >= overlookZ - 36
+    if (force || castle !== atCastle) region(castle)
+    atCastle = castle
+    const direction = Math.cos(pos.heading)
+    if (pos.z < gateZ - 12) returning = false
+    else if (pos.z > doorZ - 43) returning = true
+    else if (Math.abs(direction) > 0.18) returning = direction > 0
+    const { heading, meters } = bearing(pos, returning)
+    const text = (returning ? '羊村' : '狼堡') + ' · ' + meters + ' m'
+    if (label.textContent !== text) label.textContent = text
+    pointer.style.transform = 'rotate(' + (heading - pos.heading) + 'rad)'
+  }
   function perspective() {
     aim.clear()
     document.body.classList.toggle('following', active && following)
@@ -142,8 +100,16 @@ export function createWalk(village, update, travel) {
     perspective()
   }
   function findExit() {
-    if (!current.id || opening) return
+    if (opening) return
     aim.clear()
+    if (current === village) {
+      pos.heading = bearing(pos, returning).heading
+      pos.pitch = 0.08
+      resetArm = true
+      update()
+      return
+    }
+    if (!current.id) return
     let { door } = portal
     if (route.heightAt && pos.z < stairs.foot) {
       const side = pos.x < 0 ? -1 : 1
@@ -181,7 +147,7 @@ export function createWalk(village, update, travel) {
     fixed: 'WASD 移动　← → 转向　C 自由视角',
     paused: '点击画面或按 WASD 继续',
     menu: '鼠标操作菜单　·　视角已暂停',
-    locked: 'WASD 移动　Shift 跑　C 固定视角　V 人称　R 回正　E 互动　按住 Alt 操作菜单',
+    locked: 'WASD 移动　Shift 跑　C 固定视角　V 人称　R 回正　F 指路　E 互动　按住 Alt 操作菜单',
     edge: '鼠标移至左右边缘持续转向　Alt 菜单',
   }
   const mouse = createMouseLook($('stage'), turn, halt, (state) => {
@@ -208,8 +174,10 @@ export function createWalk(village, update, travel) {
     current = view
     view.scene.add(player.root)
     perspective()
-    $('findExit').hidden = !active || !view.id
-    $('findExit').querySelector('span').textContent = '看向门'
+    guide.hidden = !active
+    guide.classList.toggle('route', view === village)
+    guide.title = view === village ? '看向路线方向 (F)' : '转向出口 (F)'
+    label.textContent = '看向门'
     if (!records.has(view)) {
       const route = layout(view)
       const shell = view.id ? enclosure(view) : null
@@ -241,6 +209,10 @@ export function createWalk(village, update, travel) {
       move(route, pos, 0, 0, 0)
     }
     $('radar').hidden = !active || view !== village
+    if (view === village) {
+      village.outdoors(active ? pos : null)
+      if (active) guideRoute(true)
+    }
     $('stick').hidden = !active || !touch
     $('walkHelp').hidden = !active
     if (view.rear) view.rear.visible = true
@@ -250,14 +222,15 @@ export function createWalk(village, update, travel) {
   }
   function drawMap() {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    // Pan the map near its rim so the direction arrow stays fully in view.
+    // Scroll the same north-up map all the way down to the castle.
     const x = pos.x * 0.42,
-      z = pos.z * 0.42
-    const scale = Math.max(1, Math.hypot(x, z) / 149)
+      z = pos.z * 0.42,
+      offset = clamp(z - 74, 0, paper.height - 360)
+    const scale = Math.max(1, Math.hypot(x, z - offset) / 149)
     ctx.fillStyle = '#9ccc60'
     ctx.fillRect(0, 0, 360, 360)
-    ctx.drawImage(paper, x / scale - x, z / scale - z)
-    ctx.translate(180 + x / scale, 180 + z / scale)
+    ctx.drawImage(paper, x / scale - x, (z - offset) / scale - z)
+    ctx.translate(180 + x / scale, 180 + (z - offset) / scale)
     ctx.rotate(pos.heading)
     ctx.fillStyle = '#123c5344'
     ctx.beginPath()
@@ -348,20 +321,17 @@ export function createWalk(village, update, travel) {
     }
     if (current.rear) current.rear.visible = !following || cam.position.z < 138
     cam.updateProjectionMatrix()
-    if (current === village) drawMap()
+    if (current === village) {
+      village.outdoors(pos)
+      guideRoute()
+      drawMap()
+    }
     const next = opening ? null : nearby(route, pos)
     if (action !== next) {
       action = next
       $('action').hidden = !action
       if (action) {
-        $('action').querySelector('span').textContent =
-          action.room === 'gate'
-            ? pos.z > 236
-              ? '走进羊村'
-              : '走出村门'
-            : action.back
-              ? action.label
-              : '进入' + action.label
+        $('action').querySelector('span').textContent = action.back ? action.label : '进入' + action.label
       }
     }
   }
@@ -369,12 +339,7 @@ export function createWalk(village, update, travel) {
     if (!active || !action || !$('locations').hidden) return
     const { room } = action
     halt()
-    if (room === 'gate') {
-      const inside = pos.z > 236
-      resetArm = true
-      Object.assign(pos, { x: 0, z: inside ? 204 : 270, heading: inside ? 0 : Math.PI, pitch: 0 })
-      update()
-    } else if (action.back && !reduced.matches) {
+    if (action.back && !reduced.matches) {
       opening = { ...portal, start: performance.now() }
       action = null
       $('action').hidden = true
@@ -486,6 +451,12 @@ export function createWalk(village, update, travel) {
   return {
     mouse,
     touch,
+    overview() {
+      overview($('atlas'), paper, active && current === village ? pos : null)
+    },
+    get atCastle() {
+      return atCastle
+    },
     get active() {
       return active
     },
