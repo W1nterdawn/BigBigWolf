@@ -1,4 +1,3 @@
-import { figures } from './figures.js'
 import * as T from 'three'
 import { paint, ball, group, batch, rand, mesh } from './kit.js'
 import { town } from './town.js'
@@ -110,7 +109,6 @@ export function world(night) {
   return {
     scene,
     ...content,
-    night,
     camera: new T.PerspectiveCamera(35, 1, 1, 5600),
     yaw: night ? 0.19 : -0.09,
     pitch: night ? 0.045 : 0.51,
@@ -133,41 +131,12 @@ export function compose(w, aspect) {
     camera.updateProjectionMatrix()
     return
   }
-  const height = w.portrait ? Math.max(228, 273 / aspect) : Math.max(874, 387 / aspect)
-  const target = w.portrait ? new T.Vector3(0, 66, 0) : new T.Vector3(0, 272, 0)
-  const r = w.portrait ? 422 : 1410
+  const height = Math.max(874, 387 / aspect)
+  const target = new T.Vector3(0, 272, 0)
+  const r = 1410
   camera.aspect = aspect
   camera.fov = (2 * Math.atan(height / 2 / r / zoom) * 180) / Math.PI
   camera.position.setFromSphericalCoords(r, Math.PI / 2 - pitch, yaw).add(target)
   camera.lookAt(target)
   camera.updateProjectionMatrix()
-}
-
-export function portraits() {
-  const scene = new T.Scene()
-  scene.background = new T.Color(0xbade86)
-  scene.fog = new T.Fog(0xbade86, 465, 780)
-  const floor = mesh(scene, new T.PlaneGeometry(2500, 2200, 24, 24), 0x94c951, 0, -0.5, 0)
-  floor.rotation.x = -Math.PI / 2
-  floor.castShadow = false
-  const key = new T.DirectionalLight(0xffefe1, 1.95)
-  key.position.set(-180, 250, 220)
-  key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -170, right: 170, bottom: -175, top: 175, far: 720 })
-  key.shadow.bias = -0.00012
-  key.shadow.normalBias = 0.22
-  key.shadow.mapSize.set(2048, 2048)
-  const back = new T.DirectionalLight(0xfff4d6, 1.9)
-  back.position.set(70, 150, -190)
-  scene.add(key, back, new T.HemisphereLight(0xf6faff, 0xffeddf, 1.65))
-  return {
-    scene,
-    model: figures(scene),
-    night: false,
-    portrait: true,
-    camera: new T.PerspectiveCamera(35, 1, 1, 1600),
-    yaw: 0,
-    pitch: 0.065,
-    zoom: 1,
-  }
 }

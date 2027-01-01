@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { world, compose, portraits } from './world.js'
+import { world, compose } from './world.js'
 const $ = (id) => document.getElementById(id)
 const canvas = $('stage'),
   renderer = new T.WebGLRenderer({ canvas, antialias: true })
@@ -7,7 +7,7 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const village = world(false)
-const views = { village }
+let castle
 let view = village,
   mode = 'village',
   frame = 0
@@ -66,9 +66,8 @@ document.addEventListener('keydown', (e) => {
   }
 })
 function switchTo(name) {
-  if (!views[name]) views[name] = name === 'castle' ? world(true) : portraits()
   mode = name
-  view = views[name]
+  view = name === 'castle' ? (castle ??= world(true)) : village
   for (const b of document.querySelectorAll('[data-view]'))
     b.setAttribute('aria-pressed', String(b.dataset.view === mode))
   $('places').hidden = view !== village
@@ -142,7 +141,7 @@ canvas.onwheel = (e) => {
 }
 $('reset').onclick = () => {
   if (view === village) focus(null)
-  else Object.assign(view, { yaw: view.night ? 0.19 : 0, pitch: view.night ? 0.045 : 0.065, zoom: 1 })
+  else Object.assign(view, { yaw: 0.19, pitch: 0.045, zoom: 1 })
   update()
 }
 $('full').hidden = !document.fullscreenEnabled
