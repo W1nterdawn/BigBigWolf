@@ -1,6 +1,8 @@
 import { castleRooms, stairs } from './castle-plan.js'
 import * as T from 'three'
 import { createMouseLook } from './mouse-look.js'
+import { cameraSettings, createAim, stickResponse, touchDelta } from './controls.js'
+import { viewport } from './viewport.js'
 import { shade } from './kit.js'
 import { passage } from './portals.js'
 import { layout, move, nearby } from './navigation.js'
@@ -123,7 +125,9 @@ export function createWalk(village, update, travel) {
     opening = null,
     portal
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const aim = createAim()
   function perspective() {
+    aim.clear()
     document.body.classList.toggle('following', active && following)
     $('perspective').hidden = !active
     $('perspective').setAttribute('aria-pressed', String(following))
@@ -139,6 +143,7 @@ export function createWalk(village, update, travel) {
   }
   function findExit() {
     if (!current.id || opening) return
+    aim.clear()
     let { door } = portal
     if (route.heightAt && pos.z < stairs.foot) {
       const side = pos.x < 0 ? -1 : 1
@@ -160,6 +165,10 @@ export function createWalk(village, update, travel) {
   const stick = $('stick'),
     thumb = stick.firstElementChild
   let stickId = null,
+    origin,
+    radius,
+    boost = 0,
+    sprinting = false,
     stride = 0,
     strafe = 0,
     drag = null
@@ -168,24 +177,26 @@ export function createWalk(village, update, travel) {
     (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches)
   document.body.classList.toggle('touch', touch)
   const hints = {
-    ready: 'WASD 移动并锁定视角　Alt 菜单',
+    ready: '点击或 WASD 环视　C 切换模式',
+    fixed: 'WASD 移动　← → 转向　C 自由视角',
     paused: '点击画面或按 WASD 继续',
     menu: '鼠标操作菜单　·　视角已暂停',
-    locked: 'WASD 移动　Shift 跑　V 视角　E 互动　按住 Alt 操作菜单',
+    locked: 'WASD 移动　Shift 跑　C 固定视角　V 人称　R 回正　E 互动　按住 Alt 操作菜单',
     edge: '鼠标移至左右边缘持续转向　Alt 菜单',
   }
   const mouse = createMouseLook($('stage'), turn, halt, (state) => {
     document.body.classList.toggle('mouse-locked', state === 'locked')
     $('walkHelp').textContent = touch && state !== 'locked' ? '左侧摇杆移动 · 滑动环视' : hints[state]
   })
+  const settings = cameraSettings(touch, mouse, halt)
   function turn(yaw, pitch) {
     if (opening) return
-    pos.heading += yaw
-    pos.pitch = clamp(pos.pitch - pitch, following ? -1.07 : -1.12, following ? 0.56 : 1.23)
+    aim.add(yaw * settings.speed, pitch * settings.speed)
     update()
   }
   function halt() {
     keys.clear()
+    aim.clear()
     resetStick()
     drag = null
     mouse.leave()
@@ -274,7 +285,8 @@ export function createWalk(village, update, travel) {
     const right = strafe + held('KeyD') - held('KeyA')
     const forward = stride + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
     const turning = held('ArrowRight') - held('ArrowLeft')
-    const running = held('ShiftLeft', 'ShiftRight') || Math.hypot(stride, strafe) > 0.95
+    const shift = held('ShiftLeft', 'ShiftRight')
+    const aiming = aim.apply(pos, dt, following, reduced.matches)
     const x = pos.x,
       z = pos.z
     if (opening) {
@@ -287,9 +299,9 @@ export function createWalk(village, update, travel) {
         return camera(aspect)
       }
       update()
-    } else if (right || forward || turning || mouse.edge) {
-      pos.heading += (turning * 1.95 + mouse.edge) * dt
-      move(route, pos, right, forward, dt, running)
+    } else if (right || forward || turning || mouse.edge || aiming) {
+      pos.heading += (turning * 1.95 + mouse.edge) * settings.speed * dt
+      move(route, pos, right, forward, dt, shift || boost)
       lastTime = now
       update()
     } else lastTime = 0
@@ -318,9 +330,10 @@ export function createWalk(village, update, travel) {
         height,
         ground,
         dt,
-        running,
+        shift || sprinting,
         resetArm,
         reduced.matches,
+        route.speed,
       )
       const adjusting = follow.place(cam, route, pos, height, ground, dt, resetArm, reduced.matches)
       resetArm = false
@@ -370,6 +383,7 @@ export function createWalk(village, update, travel) {
   }
   $('action').onclick = interact
   $('centerView').onclick = () => {
+    aim.clear()
     if (following) pos.heading = Math.PI - player.root.rotation.y
     pos.pitch = 0.06
     follow.resetZoom()
@@ -378,32 +392,53 @@ export function createWalk(village, update, travel) {
   }
   function resetStick() {
     stickId = null
-    stride = strafe = 0
+    sprinting = false
+    stride = strafe = boost = 0
     thumb.style.transform = ''
     stick.classList.remove('floating', 'sprint')
     stick.style.left = stick.style.top = ''
   }
+  function placeStick(x, y) {
+    origin = { x, y }
+    const half = stick.offsetWidth / 2
+    stick.classList.add('floating')
+    stick.style.left = x - half + 'px'
+    stick.style.top = y - half + 'px'
+  }
   function joystick(e) {
-    const bounds = stick.getBoundingClientRect()
-    const dx = e.clientX - bounds.left - bounds.width / 2,
-      dy = e.clientY - bounds.top - bounds.height / 2
-    const radius = bounds.width * 0.33
-    const f = Math.max(radius, Math.hypot(dx, dy))
-    strafe = dx / f
-    stride = -dy / f
-    if (Math.hypot(strafe, stride) < 0.15) strafe = stride = 0
-    stick.classList.toggle('sprint', Math.hypot(strafe, stride) > 0.95)
-    thumb.style.transform = 'translate(' + strafe * radius + 'px,' + -stride * radius + 'px)'
+    const { x, y } = viewport.point(e)
+    const dx = x - origin.x,
+      dy = y - origin.y
+    const length = Math.hypot(dx, dy)
+    // Follow an overshooting thumb so it can quickly reverse direction.
+    if (length > 1.25 * radius) {
+      const excess = 1 - (1.25 * radius) / length
+      placeStick(
+        clamp(origin.x + dx * excess, radius, viewport.width * 0.44),
+        clamp(origin.y + dy * excess, viewport.height * 0.45, viewport.height - radius),
+      )
+    }
+    const input = stickResponse(dx, dy, radius)
+    strafe = input.right
+    stride = input.forward
+    boost = input.boost
+    // Hysteresis keeps the gait from flipping repeatedly at the run boundary.
+    sprinting = boost >= (sprinting ? 0.32 : 0.54)
+    stick.classList.toggle('sprint', sprinting)
+    const scale = (radius * 0.84 * input.reach) / (length || 1)
+    thumb.style.transform = 'translate(' + dx * scale + 'px,' + dy * scale + 'px)'
     update()
   }
   function beginStick(e, floating = false) {
     if (stickId !== null) return
-    if (floating) {
-      const radius = stick.offsetWidth / 2
-      stick.classList.add('floating')
-      stick.style.left = e.clientX - radius + 'px'
-      stick.style.top = e.clientY - radius + 'px'
-    }
+    const bounds = stick.getBoundingClientRect()
+    const { x, y } = viewport.point(e)
+    origin = viewport.point({
+      clientX: bounds.left + bounds.width / 2,
+      clientY: bounds.top + bounds.height / 2,
+    })
+    radius = bounds.width * 0.4
+    if (floating || Math.hypot(x - origin.x, y - origin.y) < radius * 0.55) placeStick(x, y)
     stickId = e.pointerId
     stick.setPointerCapture(stickId)
     joystick(e)
@@ -412,9 +447,10 @@ export function createWalk(village, update, travel) {
   stick.onpointermove = (e) => {
     if (stickId === e.pointerId) joystick(e)
   }
-  stick.onlostpointercapture = (e) => {
-    if (e.pointerId !== stickId) return
-    resetStick()
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    stick.addEventListener(type, (e) => {
+      if (e.pointerId === stickId) resetStick()
+    })
   }
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code)
@@ -422,8 +458,21 @@ export function createWalk(village, update, travel) {
   })
   window.addEventListener('keydown', (e) => {
     mouse.setAlt(e, true)
-    if (!active || $('touchPanel').open || e.metaKey || e.ctrlKey || e.altKey || !$('locations').hidden)
+    if (
+      !active ||
+      $('touchPanel').open ||
+      $('cameraPanel').open ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      !$('locations').hidden
+    )
       return
+    if (e.code === 'KeyC' && !e.repeat) {
+      aim.clear()
+      settings.toggle()
+    }
+    if (e.code === 'KeyR' && !e.repeat) $('centerView').click()
     if (e.code === 'KeyV' && !e.repeat) $('perspective').click()
     if (e.code === 'KeyF' && !e.repeat) findExit()
     if (e.code === 'KeyE' && !e.repeat) interact()
@@ -444,6 +493,7 @@ export function createWalk(village, update, travel) {
       active = value
       mouse.setActive(value)
       document.body.classList.toggle('walking', value)
+      $('cameraMode').hidden = !value || touch
       $('roam').setAttribute('aria-pressed', String(value))
       $('roam').querySelector('span').textContent = value ? '全景浏览' : '步行漫游'
     },
@@ -464,43 +514,44 @@ export function createWalk(village, update, travel) {
     interact,
     down(e) {
       if (e.button !== 0 || mouse.locked || !$('locations').hidden) return
-      if (
-        touch &&
-        e.pointerType === 'touch' &&
-        e.clientX < innerWidth * 0.44 &&
-        e.clientY > innerHeight * 0.48
-      )
+      const { x, y } = viewport.point(e)
+      if (touch && e.pointerType === 'touch' && x < viewport.width * 0.44 && y > viewport.height * 0.48)
         return beginStick(e, true)
       if (drag) return
       e.target.setPointerCapture(e.pointerId)
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+      drag = { id: e.pointerId, x, y, moved: false }
     },
 
     look(e) {
+      const { x, y } = viewport.point(e)
       if (e.pointerType === 'mouse') {
-        if (drag?.id === e.pointerId && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 6)
-          drag.moved = true
+        if (drag?.id === e.pointerId && Math.hypot(x - drag.x, y - drag.y) >= 6) drag.moved = true
         return mouse.hover(e)
       }
       if (e.pointerId !== drag?.id) return
-      const dx = e.clientX - drag.x,
-        dy = e.clientY - drag.y
-      if (!drag.moved && Math.hypot(dx, dy) < 6) return
-      drag.x = e.clientX
-      drag.y = e.clientY
+      const dx = x - drag.x,
+        dy = y - drag.y
+      if (!drag.moved && Math.hypot(dx, dy) <= 4) return
+      const { yaw, pitch } = touchDelta(dx, dy, viewport.width, viewport.height, !drag.moved)
+      drag.x = x
+      drag.y = y
       drag.moved = true
-      const sensitivity = clamp(5.6 / innerWidth, 0.0045, 0.0105)
-      turn(dx * sensitivity, dy * sensitivity * 0.64)
+      turn(yaw, pitch)
     },
     up(e) {
       if (e.pointerId !== drag?.id) return
       const tap = !drag.moved && e.type === 'pointerup'
+      if (drag.moved && e.pointerType !== 'mouse') {
+        aim.apply(pos, 0, following, true)
+        update()
+      }
       drag = null
       if (!tap) return
       if (action?.back) {
+        const { x, y } = viewport.point(e)
         const ray = new T.Raycaster()
         ray.setFromCamera(
-          new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+          new T.Vector2((x / viewport.width) * 2 - 1, 1 - (y / viewport.height) * 2),
           current.camera,
         )
         if (ray.intersectObject(current.hinge ?? portal.root).length) return interact()

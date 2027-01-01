@@ -692,9 +692,14 @@ button[aria-pressed='true'] {
 }
 
 #touchMenu,
-#rotateHint,
+#landscape,
 #centerView {
   display: none;
+}
+body.touch {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .touch.walking {
   --safe-top: max(12px, env(safe-area-inset-top));
@@ -734,7 +739,7 @@ button[aria-pressed='true'] {
 }
 .touch.walking #touchMenu,
 .touch.walking #centerView,
-.touch.walking #rotateHint {
+.touch.walking #landscape {
   position: absolute;
   display: flex;
   right: var(--safe-right);
@@ -772,43 +777,65 @@ button[aria-pressed='true'] {
     0 0 0 4px #fff5,
     0 5px 14px #152d4240;
 }
-.touch.walking #rotateHint {
-  right: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  top: calc(var(--safe-top) + 9px);
-  width: max-content;
-  height: 38px;
-  padding: 0 13px;
-  background: #143432ce;
+.touch.walking #landscape {
+  right: calc(var(--safe-right) + 56px);
+  width: auto;
+  min-width: 46px;
+  padding: 0 14px;
+  gap: 6px;
+  background: #124b3bea;
   color: white;
-  font-size: 13px;
+  font-size: 14px;
 }
-@media (orientation: portrait) {
-  .touch.walking #rotateHint {
-    top: auto;
-    bottom: calc(var(--safe-bottom) + 146px);
+.touch.walking #landscape.shrink {
+  padding: 0;
+  background: #152d4270;
+  border: 2px solid #fffc;
+}
+#landscape.shrink span,
+:is(#landscape, #full).shrink path:first-child,
+:is(#landscape, #full):not(.shrink) path:last-child {
+  display: none;
+}
+@media (max-width: 345px) {
+  .touch.walking:not(.rotated) #landscape {
+    padding: 0 8px;
+    font-size: 13px;
   }
-}
-@media (orientation: landscape) {
-  .touch.walking #rotateHint {
+  .touch.walking:not(.rotated) #landscape:not(.shrink) svg {
     display: none;
   }
 }
+#notice {
+  position: absolute;
+  top: calc(var(--safe-top, 12px) + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border-radius: 24px;
+  padding: 9px 16px;
+  background: #102932de;
+  color: white;
+  font-size: 13px;
+  pointer-events: none;
+}
 .touch.walking #stick {
-  width: clamp(102px, 27vmin, 136px);
-  height: clamp(102px, 27vmin, 136px);
+  width: clamp(108px, 30vmin, 140px);
+  height: clamp(108px, 30vmin, 140px);
   left: calc(var(--safe-left) + 16px);
   bottom: var(--safe-bottom);
-  background: radial-gradient(circle, #ffffff22, #14283957);
+  background: radial-gradient(circle, #ffffff24 27%, #15354a45 29%, #14283966 100%);
   border: 2px solid #ffffffc9;
+  box-shadow:
+    0 2px 12px #122e3859,
+    inset 0 0 0 4px #ffffff18;
 }
 .touch.walking #stick.floating {
   bottom: auto;
 }
 .touch.walking #stick i {
-  width: 42%;
-  height: 42%;
+  width: 44%;
+  height: 44%;
 }
 .touch.walking #stick.sprint {
   border-color: #ffe194;
@@ -819,6 +846,7 @@ button[aria-pressed='true'] {
   position: absolute;
   top: 2%;
   color: white;
+  text-shadow: 0 1px 3px #102f40a8;
   font-size: 18px;
 }
 .touch.walking #stick.sprint::before {
@@ -842,6 +870,7 @@ button[aria-pressed='true'] {
   position: static;
   transform: none;
 }
+#cameraPanel,
 #touchPanel {
   border: 0;
   border-radius: 25px;
@@ -857,6 +886,7 @@ button[aria-pressed='true'] {
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
 }
+#cameraPanel::backdrop,
 #touchPanel::backdrop {
   background: #0c162766;
   backdrop-filter: blur(4px);
@@ -868,7 +898,7 @@ button[aria-pressed='true'] {
   font-weight: 800;
   font-size: 19px;
 }
-#touchPanel .panelHead button {
+.panelHead button {
   font-size: 24px;
   width: 44px;
   height: 44px;
@@ -907,4 +937,137 @@ button[aria-pressed='true'] {
 #touchPanel #tools button {
   height: 46px;
   width: 46px;
+}
+
+#tools #cameraMode {
+  width: auto;
+  padding: 0 16px;
+  font-size: 14px;
+  color: #165543;
+}
+#cameraPanel[open] {
+  display: grid;
+  gap: 14px;
+  padding: 18px 22px 22px;
+}
+#cameraPanel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #456457;
+}
+#modes {
+  display: flex;
+  gap: 4px;
+  background: #e6efe7;
+  border-radius: 22px;
+  padding: 4px;
+}
+#modes button {
+  flex: 1;
+  height: 37px;
+}
+#resume {
+  background: #176c4c;
+  color: white;
+  height: 46px;
+}
+#resume:hover {
+  background: #104d37;
+}
+#sensitivity {
+  grid-column: 1/-1;
+  order: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+}
+#lookSpeed {
+  flex: 1;
+  min-width: 60px;
+  height: 38px;
+  cursor: pointer;
+  accent-color: #176c4c;
+  touch-action: none;
+}
+#sensitivity output {
+  width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#touchPanel #sensitivity {
+  order: 3;
+  padding: 0 8px;
+}
+@media (max-width: 640px) {
+  #tools #cameraMode {
+    width: 36px;
+    padding: 0;
+  }
+  #cameraMode span {
+    display: none;
+  }
+}
+@media (max-height: 450px), (orientation: portrait) {
+  #touchPanel[open] {
+    padding: 10px 16px;
+    gap: 5px 9px;
+    max-height: 94dvh;
+  }
+}
+/* In-page landscape also rotates the HUD. Modal dialogs are in the browser's
+   top layer, outside the transformed ancestor, so rotate them separately. */
+.rotated #viewer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: 0 0;
+  transform: translateX(100vw) rotate(90deg);
+  overflow: hidden;
+}
+.rotated.touch {
+  --safe-top: max(12px, env(safe-area-inset-right));
+  --safe-left: max(18px, env(safe-area-inset-top));
+  --safe-right: max(18px, env(safe-area-inset-bottom));
+  --safe-bottom: max(28px, env(safe-area-inset-left));
+  --footer-bottom: calc(26px + env(safe-area-inset-left));
+}
+.rotated .credits {
+  bottom: env(safe-area-inset-left);
+}
+.rotated #touchPanel[open] {
+  inset: 50% auto auto 50%;
+  margin: 0;
+  width: min(384px, 92dvh);
+  max-width: 92dvh;
+  max-height: 94vw;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.rotated.walking #locations:not([hidden]) {
+  max-height: 85vw;
+}
+.rotated:not(.walking) #roomTitle:not([hidden]) {
+  top: 62px;
+}
+.rotated:not(.walking) #places,
+.rotated:not(.walking) #exit {
+  left: var(--safe-left);
+  bottom: 0;
+  transform: none;
+}
+.rotated:not(.walking) #enter {
+  left: auto;
+  right: var(--safe-right);
+  transform: none;
+  bottom: var(--footer-bottom);
+}
+.rotated:not(.walking) #locations {
+  left: 0;
+  transform: none;
+  max-height: 68vw;
 }

@@ -17,6 +17,14 @@
       <header>
         <div class="brand"><img alt="" src="/sheep.svg" />青青草原</div>
         <div id="tools">
+          <button id="cameraMode" aria-haspopup="dialog" title="镜头设置 · C 切换模式" hidden>
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h12m4 0h2" />
+              <circle cx="9" cy="6" r="2" />
+              <circle cx="17" cy="12" r="2" />
+              <circle cx="15" cy="18" r="2" /></svg
+            ><span>自由视角</span>
+          </button>
           <button id="perspective" hidden>
             <svg viewBox="0 0 24 24">
               <path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />
@@ -32,7 +40,10 @@
             </svg>
           </button>
           <button id="full" title="全屏" aria-label="全屏">
-            <svg viewBox="0 0 24 24"><path d="M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15" /></svg>
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15" />
+              <path d="M9 3V9H3M21 9H15V3M3 15H9V21M15 21V15H21" />
+            </svg>
           </button>
         </div>
       </header>
@@ -56,13 +67,29 @@
           <path d="M12 2v5m0 10v5M2 12h5m10 0h5" />
         </svg>
       </button>
-      <button id="rotateHint" hidden aria-label="建议横屏，点击关闭">
+      <button id="landscape" aria-label="横屏全屏">
         <svg viewBox="0 0 24 24">
-          <rect x="2" y="6" width="20" height="12" rx="2" />
-          <path d="M18 11v2" />
+          <path d="M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15" />
+          <path d="M9 3V9H3M21 9H15V3M3 15H9V21M15 21V15H21" />
         </svg>
-        横屏玩更舒适　×
+        <span>横屏全屏</span>
       </button>
+      <div id="notice" role="status" hidden></div>
+      <dialog id="cameraPanel" aria-label="镜头设置">
+        <div class="panelHead">镜头设置<button aria-label="关闭设置" autofocus>×</button></div>
+        <div id="modes" role="group" aria-label="C 切换视角模式">
+          <button data-mode="free">自由视角</button>
+          <button data-mode="fixed">固定视角</button>
+        </div>
+        <p id="modeHelp"></p>
+        <label id="sensitivity">
+          转向灵敏度
+          <input id="lookSpeed" type="range" min="40" max="180" step="5" value="100" />
+          <output for="lookSpeed">100%</output>
+        </label>
+        <p>C 切换模式　V 切换人称　R 回正镜头</p>
+        <button id="resume">继续游戏</button>
+      </dialog>
       <dialog id="touchPanel" aria-label="游戏菜单">
         <div class="panelHead">游戏菜单<button aria-label="关闭菜单" autofocus>×</button></div>
         <button id="touchPlaces">选择地点</button>

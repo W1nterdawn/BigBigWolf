@@ -3,6 +3,7 @@
 export function createMouseLook(stage, turn, halt, status) {
   const doc = stage.ownerDocument
   let active = false,
+    fixed = false,
     wanted = false,
     pending = false,
     releasing = false
@@ -13,13 +14,25 @@ export function createMouseLook(stage, turn, halt, status) {
   let last = null,
     edge = 0
   const locked = () => doc.pointerLockElement === stage
-  const free = () => !active || alt || menu || paused
+  const free = () => !active || fixed || alt || menu || paused
   function leave() {
     last = null
     edge = 0
   }
   function report() {
-    status(alt || menu ? 'menu' : paused ? 'paused' : locked() ? 'locked' : fallback ? 'edge' : 'ready')
+    status(
+      alt || menu
+        ? 'menu'
+        : fixed
+          ? 'fixed'
+          : paused
+            ? 'paused'
+            : locked()
+              ? 'locked'
+              : fallback
+                ? 'edge'
+                : 'ready',
+    )
   }
   function failed() {
     if (!pending || locked()) return
@@ -65,7 +78,7 @@ export function createMouseLook(stage, turn, halt, status) {
     if (doc.hidden) pause()
   })
   function move(dx, dy) {
-    if (dx || dy) turn(dx * 0.0033, dy * 0.0027)
+    if (dx || dy) turn(dx * 0.00265, dy * 0.00185)
   }
   // Use mousemove for locked input, including browsers that don't emit pointermove
   // while locked. Do not also apply the absolute pointer coordinates.
@@ -84,6 +97,11 @@ export function createMouseLook(stage, turn, halt, status) {
       if (!active) wanted = alt = paused = false
       sync()
     },
+    setFixed(value) {
+      fixed = value
+      wanted = paused = fallback = false
+      sync()
+    },
     setMenu(value) {
       menu = value
       sync()
@@ -97,7 +115,7 @@ export function createMouseLook(stage, turn, halt, status) {
       sync()
     },
     start(retry = false) {
-      if (!active || alt || menu || locked()) return
+      if (!active || fixed || alt || menu || (locked() && !releasing)) return
       paused = false
       wanted = true
       if (retry) fallback = false
@@ -106,11 +124,12 @@ export function createMouseLook(stage, turn, halt, status) {
     pause,
     leave,
     hover(e) {
-      if (free() || locked() || e.altKey) return leave()
+      // Only use absolute positions if a requested lock was denied. Travelling
+      // across the game to reach a menu must not change the camera direction.
+      if (!wanted || !fallback || free() || locked() || e.altKey) return leave()
       const { clientX: x, clientY: y } = e
       const previous = last
       last = { x, y }
-      // Hover also works before the first user gesture or inside a restricted iframe.
       const width = doc.defaultView.innerWidth
       const margin = Math.min(30, width * 0.025)
       edge = 2.2 * Math.min(1, Math.max(0, 1 - Math.min(x, width - x) / margin)) * Math.sign(x - width / 2)

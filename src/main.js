@@ -1,4 +1,5 @@
 import { enableTouch } from './touch.js'
+import { enableFullscreen, measure, viewport } from './viewport.js'
 import { castleRooms, passages as hallDoors } from './castle-plan.js'
 import * as T from 'three'
 import { world, compose } from './world.js'
@@ -39,7 +40,7 @@ function mode(active) {
 $('roam').onclick = () => mode(!walk.active)
 $('radar').onclick = () => menu(locations.hidden)
 function camera() {
-  const aspect = innerWidth / innerHeight
+  const aspect = viewport.width / viewport.height
   if (walk.active) walk.camera(aspect)
   else if (outside()) compose(view, aspect)
   else composeRoom(view, aspect)
@@ -55,15 +56,15 @@ function positionPassages() {
     link.hidden = true
     if (walk.active || view.id !== 'hall' || view.shot !== 0) continue
     const projected = center.clone().project(view.camera)
-    const x = ((projected.x + 1) * innerWidth) / 2,
-      y = ((1 - projected.y) * innerHeight) / 2
+    const x = ((projected.x + 1) * viewport.width) / 2,
+      y = ((1 - projected.y) * viewport.height) / 2
     if (
       projected.z > 1 ||
       projected.z < 0 ||
       x < 42 ||
-      x > innerWidth - 42 ||
+      x > viewport.width - 42 ||
       y < 94 ||
-      y > innerHeight - 106
+      y > viewport.height - 106
     )
       continue
     link.style.left = x + 'px'
@@ -84,7 +85,7 @@ function update() {
 }
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, walk.active ? 1.25 : 2))
-  renderer.setSize(innerWidth, innerHeight)
+  renderer.setSize(viewport.width, viewport.height)
   update()
 }
 function menu(open) {
@@ -204,7 +205,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!locations.hidden && !$('places').contains(e.target) && !$('radar').contains(e.target)) menu(false)
 })
 document.addEventListener('keydown', (e) => {
-  if ($('touchPanel').open) return
+  if ($('touchPanel').open || $('cameraPanel').open) return
   if (e.key === 'Escape') {
     if (walk.mouse.locked) return walk.mouse.pause()
     if (!locations.hidden) {
@@ -237,13 +238,14 @@ function zoom(f) {
 }
 function pinch() {
   const [a, b] = pointers.values()
-  return Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))
+  return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
 }
 canvas.onpointerdown = (e) => {
   if (walk.active) return walk.down(e)
   canvas.setPointerCapture(e.pointerId)
-  pointers.set(e.pointerId, e)
-  start = pointers.size === 1 ? e : null
+  const point = viewport.point(e)
+  pointers.set(e.pointerId, point)
+  start = pointers.size === 1 ? point : null
   if (pointers.size === 2) distance = pinch()
 }
 canvas.onlostpointercapture = (e) => {
@@ -255,7 +257,8 @@ canvas.onpointermove = (e) => {
   if (walk.active) return walk.look(e)
   const last = pointers.get(e.pointerId)
   if (!last) return
-  pointers.set(e.pointerId, e)
+  const point = viewport.point(e)
+  pointers.set(e.pointerId, point)
   if (pointers.size > 1) {
     const d = pinch()
     zoom(d / distance)
@@ -263,11 +266,11 @@ canvas.onpointermove = (e) => {
     return
   }
   if (start) {
-    if (Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) <= 5) return
+    if (Math.hypot(start.x - point.x, start.y - point.y) <= 5) return
     start = null
   }
-  const dx = (e.clientX - last.clientX) * 0.004,
-    dy = (e.clientY - last.clientY) * 0.004
+  const dx = (point.x - last.x) * 0.004,
+    dy = (point.y - last.y) * 0.004
   if (!outside()) {
     view.yaw = clamp(view.yaw + dx, -0.85, 0.85)
     view.pitch = clamp(view.pitch + dy, -0.56, 0.39)
@@ -285,8 +288,9 @@ canvas.onpointerup = (e) => {
   view.camera.updateMatrixWorld()
   view.scene.updateMatrixWorld()
   const ray = new T.Raycaster()
+  const point = viewport.point(e)
   ray.setFromCamera(
-    new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+    new T.Vector2((point.x / viewport.width) * 2 - 1, 1 - (point.y / viewport.height) * 2),
     view.camera,
   )
   const hit = (root) => ray.intersectObject(root).find((h) => !h.object.material.transparent)
@@ -329,9 +333,6 @@ $('reset').onclick = () => {
   else Object.assign(view, { yaw: 0.19, pitch: 0.045, zoom: 1 })
   update()
 }
-$('full').hidden = !document.fullscreenEnabled
-$('full').onclick = () =>
-  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
 $('capture').onclick = () => {
   draw()
   const link = document.createElement('a')
@@ -339,10 +340,15 @@ $('capture').onclick = () => {
   link.download = (view.place?.name ?? view.model.name) + '.png'
   link.click()
 }
-window.addEventListener('resize', resize)
 walk.active = true
 walk.setModel(hero, hero.animations)
 enableLocalModels(canvas, walk)
 if (walk.touch) enableTouch(walk, menu)
-resize()
+enableFullscreen(walk.touch, (landscape) => {
+  if (walk.touch) walk.halt()
+  pointers.clear()
+  start = null
+  measure(landscape)
+  resize()
+})
 focus(null)

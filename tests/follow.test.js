@@ -151,3 +151,14 @@ test('an embedded GLB can be loaded and fitted to player height', async () => {
 test('external model dependencies are blocked', async () => {
   await assert.rejects(parseModel(exampleGLB(true)), /内嵌/)
 })
+
+test('analog movement scales the walk cycle by actual distance', () => {
+  const actor = createPlayer()
+  const body = box()
+  const clip = new T.AnimationClip('Walk', 1, [new T.NumberKeyframeTrack('.position[y]', [0, 1], [0, 1])])
+  actor.setModel(body, [clip])
+  actor.animate(pose, 0, 0.25, 15, 0, 0.1, false, false, false, 10)
+  near(body.position.y, 0.025)
+  actor.animate(pose, 0, 1, 15, 0, 0.1, false, false, false, 10)
+  near(body.position.y, 0.125)
+})

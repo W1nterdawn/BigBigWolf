@@ -274,7 +274,7 @@ function resolve(map, p) {
   }
 }
 export function move(map, p, right, forward, dt, fast = false) {
-  const speed = (map.speed * (fast ? 1.85 : 1) * dt) / Math.max(1, hypot(right, forward))
+  const speed = (map.speed * (1 + 0.85 * Number(fast)) * dt) / Math.max(1, hypot(right, forward))
   const dx = (right * cos(p.heading) + forward * sin(p.heading)) * speed
   const dz = (right * sin(p.heading) - forward * cos(p.heading)) * speed
   // A long frame must never skip through a narrow rail or desk.

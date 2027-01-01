@@ -11,7 +11,6 @@ export function enableTouch(walk, menu) {
   $('touchMenu').onclick = () => {
     menu(false)
     walk.halt()
-    $('rotateHint').hidden = true
     $('touchPlaces').hidden = $('places').hidden
     for (const name of ['scenes', 'roomTitle', 'roam', 'exit', 'tools']) {
       const button = $(name)
@@ -31,17 +30,5 @@ export function enableTouch(walk, menu) {
     dialog.close()
     if (places) menu(true)
   }
-  const hint = $('rotateHint')
-  const hide = () => {
-    hint.hidden = true
-  }
-  hint.onclick = hide
-  if (innerHeight > innerWidth) {
-    hint.hidden = false
-    setTimeout(hide, 7500)
-  }
-  screen.orientation?.addEventListener('change', () => {
-    hide()
-    walk.halt()
-  })
+  dialog.append($('sensitivity'))
 }

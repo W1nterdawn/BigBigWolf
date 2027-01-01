@@ -43,7 +43,7 @@ export function createPlayer() {
     playing = null
   }
 
-  function animate(pos, dx, dz, height, ground, dt, running, snap, reduced) {
+  function animate(pos, dx, dz, height, ground, dt, running, snap, reduced, walkSpeed) {
     root.position.set(pos.x, ground, pos.z)
     root.scale.setScalar(height)
     if (!mixer) return false
@@ -68,6 +68,12 @@ export function createPlayer() {
         if (playing && !reduced) action.fadeIn(0.13)
       }
       playing = action
+    }
+    // Scale the gait by distance after collision resolution. A small thumb
+    // movement or a glancing slide along a wall should not play full strides.
+    if (playing) {
+      const stride = walkSpeed * dt * (running ? 1.85 : 1)
+      playing.timeScale = moving && stride > 0 ? clamp(distance / stride, 0.12, 1.4) : 1
     }
     mixer.update(dt)
     // For unrigged models a small weight shift follows actual distance travelled.
