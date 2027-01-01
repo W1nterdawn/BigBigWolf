@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { shade } from './kit.js'
 import { passage } from './portals.js'
-import { layout, move, nearby, boomLimit } from './navigation.js'
+import { layout, move, nearby } from './navigation.js'
+import { createPlayer, createFollowCamera } from './follow.js'
 
 const $ = (id) => document.getElementById(id)
 const clamp = T.MathUtils.clamp
@@ -104,44 +106,27 @@ export function createWalk(village, update, travel) {
     pos,
     action,
     lastTime = 0
-  // Match the heading arrow on the minimap in the elevated view.
-  const marker = new T.Group()
-  const shape = new T.Shape()
-  shape.moveTo(0, 0.43)
-  shape.lineTo(-0.29, -0.32)
-  shape.lineTo(0, -0.19)
-  shape.lineTo(0.29, -0.32)
-  shape.closePath()
-  const arrow = new T.ShapeGeometry(shape)
-  for (const [color, scale, y] of [
-    [0xffffff, 1.22, 0],
-    [0x145a61, 1, 0.01],
-  ]) {
-    const layer = new T.Mesh(arrow, new T.MeshBasicMaterial({ color, depthWrite: false }))
-    layer.scale.setScalar(scale)
-    layer.rotation.x = -Math.PI / 2
-    layer.position.y = y
-    layer.renderOrder = y ? 3 : 2
-    marker.add(layer)
-  }
-  let elevated = false,
+  const player = createPlayer()
+  const contact = shade(player.root, 0, 0, 0, 0.4, 0.26)
+  contact.visible = false
+  const follow = createFollowCamera()
+  let following = true,
     resetArm = true,
     opening = null,
-    portal,
-    arm = 0
+    portal
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   function perspective() {
-    document.body.classList.toggle('following', active && elevated)
+    document.body.classList.toggle('following', active && following)
     $('perspective').hidden = !active
-    $('perspective').setAttribute('aria-pressed', String(elevated))
-    $('perspective').title = elevated ? '切到第一人称 (V)' : '切到俯视跟随 (V)'
+    $('perspective').setAttribute('aria-pressed', String(following))
+    $('perspective').title = (following ? '切到第一人称 (V)' : '切到第三人称跟随 (V)') + ' · P 载入本地模型'
     $('perspective').setAttribute('aria-label', $('perspective').title)
-    marker.visible = active && elevated
+    player.root.visible = active && following
     resetArm = true
     update()
   }
   $('perspective').onclick = () => {
-    elevated = !elevated
+    following = !following
     perspective()
   }
   function findExit() {
@@ -182,7 +167,7 @@ export function createWalk(village, update, travel) {
     halt()
     opening = null
     current = view
-    view.scene.add(marker)
+    view.scene.add(player.root)
     perspective()
     $('findExit').hidden = !active || !view.id
     if (!records.has(view)) {
@@ -210,6 +195,7 @@ export function createWalk(village, update, travel) {
     pos = record.pos
     if (record.shell) record.shell.visible = active
     if (reset) {
+      follow.resetZoom()
       Object.assign(pos, route.starts[place] ?? route.start)
       move(route, pos, 0, 0, 0)
     }
@@ -260,6 +246,8 @@ export function createWalk(village, update, travel) {
     const forward = stride + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
     const turning = held('ArrowRight') - held('ArrowLeft')
     const running = held('ShiftLeft', 'ShiftRight') || Math.hypot(stride, strafe) > 0.95
+    const x = pos.x,
+      z = pos.z
     if (opening) {
       const t = clamp((now - opening.start) / 420, 0, 1)
       opening.open(t * t * (3 - 2 * t))
@@ -278,32 +266,33 @@ export function createWalk(village, update, travel) {
     } else lastTime = 0
     const cam = current.camera
     cam.aspect = aspect
-    if (elevated) {
-      const room = !!current.id
-      const h = room ? 33 : current === village ? 15 : 39
-      const ground = current.id === 'school' && pos.z < -62 ? 11 : room ? 0.6 : 0.34
-      marker.position.set(pos.x, ground + h * 0.045, pos.z)
-      marker.scale.setScalar(h * 0.68)
-      marker.rotation.y = -pos.heading
-      const angle = clamp(0.82 - pos.pitch * 0.8, 0.36, 1.35)
-      const radius = h * (room ? 3.1 : 4.1)
-      const desired = radius * Math.cos(angle)
-      const limit = boomLimit(route, pos, desired, room)
-      arm = resetArm ? limit : Math.min(limit, arm + h * dt * 6)
+    const step = current.id === 'school' && pos.z < -62 ? 11 : 0
+    if (following) {
+      const height = current.id ? 33 : current === village ? 15 : 39
+      const ground = step + (current.id ? 0.55 : 0.34)
+      const animating = player.animate(
+        pos,
+        pos.x - x,
+        pos.z - z,
+        height,
+        ground,
+        dt,
+        running,
+        resetArm,
+        reduced.matches,
+      )
+      const adjusting = follow.place(cam, route, pos, height, ground, dt, resetArm, reduced.matches)
       resetArm = false
-      if (limit - arm > 0.01) update()
-      const rise = radius * Math.sin(angle) + Math.max(0, desired - arm) * 0.59
-      const height = clamp(ground + h * 0.62 + rise, h * 0.28, room ? 132 : Infinity)
-      cam.position.set(pos.x - arm * Math.sin(pos.heading), height, pos.z + arm * Math.cos(pos.heading))
-      const pitch = Math.atan2(ground + h * 0.62 - height, arm)
-      cam.rotation.set(pitch + 0.16, -pos.heading, 0, 'YXZ')
-      cam.fov = clamp(61 / Math.min(1, Math.sqrt(aspect)), 61, 78)
+      if (animating || adjusting) {
+        lastTime = now
+        update()
+      }
     } else {
-      cam.position.set(pos.x, route.eye + (current.id === 'school' && pos.z < -62 ? 11 : 0), pos.z)
+      cam.position.set(pos.x, route.eye + step, pos.z)
       cam.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
       cam.fov = clamp(70 / Math.min(1, Math.sqrt(aspect)), 66, 93)
     }
-    if (current.rear) current.rear.visible = !elevated || cam.position.z < 138
+    if (current.rear) current.rear.visible = !following || cam.position.z < 138
     cam.updateProjectionMatrix()
     if (current === village) drawMap()
     const next = opening ? null : nearby(route, pos)
@@ -388,6 +377,17 @@ export function createWalk(village, update, travel) {
       document.body.classList.toggle('walking', value)
       $('roam').setAttribute('aria-pressed', String(value))
       $('roam').querySelector('span').textContent = value ? '全景浏览' : '步行漫游'
+    },
+    setModel(scene, clips) {
+      player.setModel(scene, clips)
+      contact.visible = true
+      following = true
+      perspective()
+    },
+    zoom(delta) {
+      if (!following) return
+      follow.zoom(delta)
+      update()
     },
     show,
     halt,

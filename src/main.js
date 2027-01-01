@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { world, compose } from './world.js'
 import { rooms, inside, composeRoom } from './interiors.js'
+import { enableLocalModels } from './local-model.js'
 import { createWalk } from './walk.js'
 import { entrances } from './navigation.js'
 import { wolf } from './wolf.js'
@@ -314,7 +315,8 @@ canvas.onpointerup = (e) => {
 }
 canvas.onwheel = (e) => {
   e.preventDefault()
-  if (!walk.active) zoom(Math.exp(-e.deltaY * 0.001))
+  if (walk.active) walk.zoom(e.deltaY)
+  else zoom(Math.exp(-e.deltaY * 0.001))
 }
 $('reset').onclick = () => {
   if (walk.active) return walk.show(view, true)
@@ -335,5 +337,6 @@ $('capture').onclick = () => {
 }
 window.addEventListener('resize', resize)
 walk.active = true
+enableLocalModels(canvas, walk)
 resize()
 focus(null)
