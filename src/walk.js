@@ -1,0 +1,348 @@
+import * as T from 'three'
+import { layout, move, nearby } from './navigation.js'
+
+const $ = (id) => document.getElementById(id)
+const clamp = T.MathUtils.clamp
+const controls = new Set([
+  'KeyW',
+  'KeyS',
+  'KeyA',
+  'KeyD',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'ShiftLeft',
+  'ShiftRight',
+])
+
+// North-up map uses the actual path samples and building transforms.
+function plan(village) {
+  const paper = document.createElement('canvas')
+  paper.width = paper.height = 360
+  const ctx = paper.getContext('2d')
+  ctx.translate(180, 180)
+  ctx.scale(0.42, 0.42)
+  ctx.fillStyle = '#9ccc60'
+  ctx.fillRect(-440, -440, 880, 880)
+  ctx.fillStyle = '#63a347'
+  for (const [x, z, r] of village.landscape.trunks) {
+    ctx.beginPath()
+    ctx.arc(x, z, r + 11, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#ffe0a0'
+  for (const { width, points } of village.landscape.paths) {
+    ctx.lineWidth = width
+    ctx.beginPath()
+    for (const p of points) ctx.lineTo(p.x, p.z)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#6aa745'
+  ctx.fillRect(-48, -70, 96, 155)
+  ctx.lineWidth = 4
+  ctx.strokeStyle = '#f7fbd0'
+  ctx.strokeRect(-48, -70, 96, 155)
+  ctx.beginPath()
+  ctx.arc(0, 8, 16, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = '#446b52'
+  ctx.beginPath()
+  ctx.moveTo(-300, 235)
+  ctx.lineTo(300, 235)
+  ctx.stroke()
+  for (const { root, name, area } of village.places) {
+    if (area) continue
+    ctx.save()
+    ctx.translate(root.position.x, root.position.z)
+    ctx.rotate(-root.rotation.y)
+    const w = name === '大肥羊学校' ? 150 : name === '羊村大门' ? 45 : 73
+    const h = name === '羊村大门' ? 22 : 58
+    ctx.fillStyle =
+      {
+        喜羊羊家: '#ffc43a',
+        美羊羊家: '#ff8da4',
+        懒羊羊家: '#b57143',
+        沸羊羊家: '#507bb0',
+        慢羊羊家: '#7c9ebb',
+        水塔: '#8997a9',
+      }[name] ?? '#ec8152'
+    ctx.strokeStyle = '#fff5da'
+    ctx.lineWidth = 7
+    ctx.lineJoin = 'round'
+    ctx.strokeRect(-w / 2, -h / 2, w, h)
+    ctx.fillRect(-w / 2, -h / 2, w, h)
+    ctx.restore()
+  }
+  return paper
+}
+
+function enclosure(view) {
+  // Neutral surfaces close the open model for 360° viewing only.
+  const g = new T.Group()
+  const material = new T.MeshBasicMaterial({ color: view.dark ? 0x292039 : 0xe2c8ac })
+  const back = new T.Mesh(new T.PlaneGeometry(242, 144), material)
+  back.position.set(0, 70, 155)
+  back.rotation.y = Math.PI
+  const ceiling = new T.Mesh(
+    new T.PlaneGeometry(242, 258),
+    new T.MeshBasicMaterial({ color: view.dark ? 0x1d172c : 0xffecd1 }),
+  )
+  ceiling.position.set(0, 139, 27)
+  ceiling.rotation.x = Math.PI / 2
+  g.add(back, ceiling)
+  view.scene.add(g)
+  return g
+}
+
+export function createWalk(village, update, travel) {
+  let active = false,
+    current,
+    route,
+    pos,
+    action,
+    lastTime = 0
+  const records = new WeakMap(),
+    keys = new Set()
+  const paper = plan(village),
+    ctx = $('map').getContext('2d')
+  const stick = $('stick'),
+    thumb = stick.firstElementChild
+  let stickId = null,
+    stride = 0,
+    strafe = 0,
+    drag = null
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
+  document.body.classList.toggle('touch', touch)
+  const canvas = $('stage')
+  const mouseLook = $('mouseLook')
+  let lockAvailable = !!canvas.requestPointerLock && !touch
+  const locked = () => document.pointerLockElement === canvas
+  function help() {
+    mouseLook.hidden = !active || !lockAvailable
+    $('aim').hidden = !locked()
+    $('walkHelp').textContent = touch
+      ? '左侧摇杆移动 · 滑动环视'
+      : locked()
+        ? 'WASD 移动　E 互动　Esc 释放鼠标'
+        : 'WASD 移动　Shift 加速　拖动转向'
+  }
+  function fallback() {
+    lockAvailable = false
+    help()
+  }
+  mouseLook.onclick = async () => {
+    try {
+      await canvas.requestPointerLock()
+    } catch {
+      fallback()
+    }
+  }
+  document.addEventListener('pointerlockerror', fallback)
+  document.addEventListener('pointerlockchange', () => {
+    halt()
+    help()
+  })
+  document.addEventListener('mousemove', (e) => {
+    if (active && locked()) turn(e.movementX, e.movementY, 0.0024)
+  })
+  function turn(dx, dy, rate) {
+    pos.heading += dx * rate
+    pos.pitch = clamp(pos.pitch - dy * rate, -1.12, 1.23)
+    update()
+  }
+  function halt() {
+    keys.clear()
+    stickId = null
+    drag = null
+    stride = strafe = lastTime = 0
+    thumb.style.transform = ''
+  }
+  function show(view, reset = false, place) {
+    halt()
+    current = view
+    if (!records.has(view)) {
+      const route = layout(view)
+      const shell = view.id ? enclosure(view) : null
+      records.set(view, { route, pos: { ...route.start }, shell })
+    }
+    const record = records.get(view)
+    route = record.route
+    pos = record.pos
+    if (record.shell) record.shell.visible = active
+    if (reset) {
+      Object.assign(pos, route.starts[place] ?? route.start)
+      move(route, pos, 0, 0, 0)
+    }
+    $('radar').hidden = !active || view !== village
+    $('stick').hidden = !active || !touch
+    $('walkHelp').hidden = !active
+    help()
+    $('action').hidden = true
+    action = null
+    update()
+  }
+  function drawMap() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    // Pan the map near its rim so the direction arrow stays fully in view.
+    const x = pos.x * 0.42,
+      z = pos.z * 0.42
+    const scale = Math.max(1, Math.hypot(x, z) / 149)
+    ctx.fillStyle = '#9ccc60'
+    ctx.fillRect(0, 0, 360, 360)
+    ctx.drawImage(paper, x / scale - x, z / scale - z)
+    ctx.translate(180 + x / scale, 180 + z / scale)
+    ctx.rotate(pos.heading)
+    ctx.fillStyle = '#123c5344'
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.arc(0, 0, 72, -2.14, -1)
+    ctx.closePath()
+    ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(0, -24)
+    ctx.lineTo(-15, 17)
+    ctx.lineTo(0, 10)
+    ctx.lineTo(15, 17)
+    ctx.closePath()
+    ctx.strokeStyle = 'white'
+    ctx.lineWidth = 8
+    ctx.lineJoin = 'round'
+    ctx.stroke()
+    ctx.fillStyle = '#144869'
+    ctx.fill()
+  }
+  function camera(aspect) {
+    const now = performance.now()
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.16) : 1 / 60
+    const held = (...codes) => Number(codes.some((k) => keys.has(k)))
+    const right = strafe + held('KeyD') - held('KeyA')
+    const forward = stride + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
+    const turning = held('ArrowRight') - held('ArrowLeft')
+    if (right || forward || turning) {
+      pos.heading += turning * dt * 1.95
+      move(
+        route,
+        pos,
+        right,
+        forward,
+        dt,
+        held('ShiftLeft', 'ShiftRight') || Math.hypot(stride, strafe) > 0.95,
+      )
+      lastTime = now
+      update()
+    } else lastTime = 0
+    const cam = current.camera
+    cam.position.set(pos.x, route.eye, pos.z)
+    cam.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
+    cam.aspect = aspect
+    cam.fov = clamp(70 / Math.min(1, Math.sqrt(aspect)), 66, 93)
+    cam.updateProjectionMatrix()
+    if (current === village) drawMap()
+    const next = nearby(route, pos)
+    if (action !== next) {
+      action = next
+      $('action').hidden = !action
+      if (action) {
+        $('action').querySelector('span').textContent =
+          action.room === 'gate'
+            ? pos.z > 236
+              ? '走进羊村'
+              : '走出村门'
+            : action.room === 'exit'
+              ? action.label
+              : '进入' + action.label
+      }
+    }
+  }
+  function interact() {
+    if (!active || !action || !$('locations').hidden) return
+    const { room } = action
+    halt()
+    if (room === 'gate') {
+      const inside = pos.z > 236
+      Object.assign(pos, { x: 0, z: inside ? 204 : 270, heading: inside ? 0 : Math.PI, pitch: 0 })
+      update()
+    } else travel(room)
+  }
+  $('action').onclick = interact
+  function joystick(e) {
+    const bounds = stick.getBoundingClientRect()
+    const dx = e.clientX - bounds.left - bounds.width / 2,
+      dy = e.clientY - bounds.top - bounds.height / 2
+    const radius = bounds.width * 0.33
+    const f = Math.max(radius, Math.hypot(dx, dy))
+    strafe = dx / f
+    stride = -dy / f
+    if (Math.hypot(strafe, stride) < 0.11) strafe = stride = 0
+    thumb.style.transform = 'translate(' + strafe * radius + 'px,' + -stride * radius + 'px)'
+    update()
+  }
+  stick.onpointerdown = (e) => {
+    if (stickId !== null) return
+    stickId = e.pointerId
+    stick.setPointerCapture(stickId)
+    joystick(e)
+  }
+  stick.onpointermove = (e) => {
+    if (stickId === e.pointerId) joystick(e)
+  }
+  stick.onlostpointercapture = (e) => {
+    if (e.pointerId !== stickId) return
+    stickId = null
+    stride = strafe = 0
+    thumb.style.transform = ''
+  }
+  window.addEventListener('blur', halt)
+  document.addEventListener('visibilitychange', halt)
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('keydown', (e) => {
+    if (!active || e.metaKey || e.ctrlKey || e.altKey || !$('locations').hidden) return
+    if (e.code === 'KeyE' && !e.repeat) interact()
+    if (!controls.has(e.code)) return
+    e.preventDefault()
+    keys.add(e.code)
+    update()
+  })
+  return {
+    get active() {
+      return active
+    },
+    set active(value) {
+      if (!value && locked()) document.exitPointerLock()
+      active = value
+      document.body.classList.toggle('walking', value)
+      $('roam').setAttribute('aria-pressed', String(value))
+      $('roam').querySelector('span').textContent = value ? '全景浏览' : '步行漫游'
+    },
+    show,
+    halt,
+    camera,
+    interact,
+    down(e) {
+      if (locked()) {
+        interact()
+        return
+      }
+      if (drag) return
+      e.target.setPointerCapture(e.pointerId)
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0 }
+    },
+    look(e) {
+      if (e.pointerId !== drag?.id) return
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y
+      drag.x = e.clientX
+      drag.y = e.clientY
+      drag.distance += Math.hypot(dx, dy)
+      const sensitivity = Math.min(0.008, 3.8 / innerWidth)
+      turn(dx, dy, sensitivity)
+    },
+    up(e) {
+      if (e.pointerId !== drag?.id) return
+      if (drag.distance < 6 && e.type === 'pointerup') interact()
+      drag = null
+    },
+  }
+}

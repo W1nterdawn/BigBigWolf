@@ -9,10 +9,16 @@
   </head>
   <body>
     <main id="viewer">
-      <canvas id="stage" aria-label="羊村与狼堡 3D 场景，拖动旋转，滚轮缩放"></canvas>
+      <canvas id="stage" aria-label="羊村与狼堡，WASD 或摇杆移动，拖动环视"></canvas>
       <header>
         <div class="brand"><img alt="" src="/sheep.svg" />青青草原</div>
         <div id="tools">
+          <button id="mouseLook" title="锁定鼠标环视，Esc 释放" aria-label="锁定鼠标环视" hidden>
+            <svg viewBox="0 0 24 24">
+              <rect x="5" y="2" width="14" height="20" rx="7" />
+              <path d="M12 2v8M5 10h14" />
+            </svg>
+          </button>
           <button id="download" title="下载当前模型 GLB" aria-label="下载当前模型 GLB">
             <svg viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15L17 10M4 15V20H20V15" /></svg>
           </button>
@@ -30,6 +36,17 @@
           </button>
         </div>
       </header>
+      <button id="roam" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16" /></svg>
+        <span>全景浏览</span>
+      </button>
+      <button id="radar" aria-label="羊村小地图，打开地点菜单" hidden>
+        <canvas id="map" width="360" height="360"></canvas>
+      </button>
+      <div id="aim" hidden></div>
+      <div id="walkHelp" hidden></div>
+      <div id="stick" aria-label="移动摇杆" hidden><i></i></div>
+      <button id="action" hidden><kbd>E</kbd><span></span></button>
       <button id="enter" hidden>
         <svg viewBox="0 0 24 24"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" /></svg>
         <span></span>

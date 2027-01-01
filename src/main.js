@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { world, compose } from './world.js'
 import { rooms, inside, composeRoom } from './interiors.js'
+import { createWalk } from './walk.js'
+import { entrances } from './navigation.js'
 import { wolf } from './wolf.js'
 
 const $ = (id) => document.getElementById(id)
@@ -13,14 +15,6 @@ const village = world(false)
 const guide = wolf(village.scene)
 const interiors = new Map()
 const castleRooms = ['hall', 'kitchen', 'wolfLab']
-// Local door centres, followed by the offset for the guide standing at the threshold.
-const entrances = {
-  大肥羊学校: ['school', 0, 88, 18],
-  喜羊羊家: ['happy', 0, 62, -18],
-  美羊羊家: ['beauty', -9, 38, -17],
-  懒羊羊家: ['lazy', -34, 31, 16],
-  狼堡: ['hall', 0, 54, 42],
-}
 let castle,
   exterior = village,
   view = village,
@@ -30,9 +24,19 @@ const outside = () => view === exterior
 const entry = () => entrances[exterior === village ? village.place?.name : '狼堡']
 const locations = $('locations')
 const help = document.querySelector('.help')
+const walk = createWalk(village, update, (id) => (id === 'exit' ? showExterior() : enter(id)))
+function mode(active) {
+  walk.active = active
+  if (outside()) showExterior(true)
+  else enter(view.id)
+  resize()
+}
+$('roam').onclick = () => mode(!walk.active)
+$('radar').onclick = () => menu(locations.hidden)
 function camera() {
   const aspect = innerWidth / innerHeight
-  if (outside()) compose(view, aspect)
+  if (walk.active) walk.camera(aspect)
+  else if (outside()) compose(view, aspect)
   else composeRoom(view, aspect)
 }
 // The side arches are shortcuts in the viewer, not a claim about the floor plan.
@@ -48,7 +52,7 @@ const passages = [
 function positionPassages() {
   for (const { link, center } of passages) {
     link.hidden = true
-    if (view.id !== 'hall' || view.shot !== 0) continue
+    if (walk.active || view.id !== 'hall' || view.shot !== 0) continue
     const projected = center.clone().project(view.camera)
     const x = ((projected.x + 1) * innerWidth) / 2,
       y = ((1 - projected.y) * innerHeight) / 2
@@ -78,18 +82,19 @@ function update() {
   if (!frame) frame = requestAnimationFrame(draw)
 }
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.setPixelRatio(Math.min(devicePixelRatio, walk.active ? 1.25 : 2))
   renderer.setSize(innerWidth, innerHeight)
   update()
 }
 function menu(open) {
+  if (open) walk.halt()
   locations.hidden = !open
   $('jump').setAttribute('aria-expanded', String(open))
-  $('enter').hidden = open || !outside() || !entry()
+  $('enter').hidden = walk.active || open || !outside() || !entry()
 }
 function placeGuide() {
   const door = entry()
-  guide.visible = !!door || !village.place
+  guide.visible = !walk.active && (!!door || !village.place)
   exterior.ready = false
   if (!guide.visible) return
   exterior.scene.add(guide)
@@ -102,7 +107,7 @@ function placeGuide() {
   guide.rotation.y = exterior.yaw
   guide.scale.setScalar(tower ? 0.49 : door ? 0.14 : 0.22)
 }
-function showExterior() {
+function showExterior(reset = false) {
   view = exterior
   $('scenes').hidden = false
   $('places').hidden = view !== village
@@ -111,8 +116,9 @@ function showExterior() {
   for (const b of document.querySelectorAll('[data-view]'))
     b.setAttribute('aria-pressed', String((b.dataset.view === 'village') === (view === village)))
   const title = village.place?.name ?? '羊村全景'
-  $('jump').querySelector('span').textContent = title
-  for (const b of locations.children) b.setAttribute('aria-pressed', String(b.dataset.name === title))
+  $('jump').querySelector('span').textContent = walk.active ? '地点' : title
+  for (const b of locations.children)
+    b.setAttribute('aria-pressed', String(!walk.active && b.dataset.name === title))
   if (entry()) $('enter').querySelector('span').textContent = '进入' + (view === castle ? '狼堡' : title)
   help.textContent = entry()
     ? '点门或灰太狼进入'
@@ -121,11 +127,11 @@ function showExterior() {
       : '拖动旋转 · 滚轮缩放'
   menu(false)
   placeGuide()
-  update()
+  walk.show(view, reset, village.place?.name)
 }
 function focus(place) {
   Object.assign(village, { place, yaw: place?.angle ?? -0.09, pitch: place?.pitch ?? 0.51, zoom: 1 })
-  showExterior()
+  showExterior(true)
 }
 function shot(index) {
   Object.assign(view, { shot: index, yaw: 0, pitch: 0, zoom: 1 })
@@ -162,14 +168,19 @@ function enter(id) {
   $('shots').replaceChildren()
   Object.keys(rooms[id].shots).forEach((label, i) => button($('shots'), label, () => shot(i)))
   help.textContent = '拖动环视 · 滚轮缩放'
+  $('shots').hidden = walk.active
+  walk.show(view, true)
   shot(0)
 }
-$('exit').onclick = showExterior
+$('exit').onclick = () => showExterior()
 $('enter').onclick = () => enter(entry()[0])
 for (const place of [null, ...village.places, { name: rooms.lab.title, room: 'lab' }]) {
   const name = place?.name ?? '羊村全景'
   const b = button(locations, name, () => {
-    if (place?.room) enter(place.room)
+    if (!place && walk.active) {
+      mode(false)
+      focus(null)
+    } else if (place?.room) enter(place.room)
     else {
       focus(place)
       $('jump').focus()
@@ -187,16 +198,17 @@ for (const place of [null, ...village.places, { name: rooms.lab.title, room: 'la
 }
 $('jump').onclick = () => menu(locations.hidden)
 document.addEventListener('pointerdown', (e) => {
-  if (!locations.hidden && !$('places').contains(e.target)) menu(false)
+  if (!locations.hidden && !$('places').contains(e.target) && !$('radar').contains(e.target)) menu(false)
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' && !document.pointerLockElement) {
     if (!locations.hidden) {
       menu(false)
       $('jump').focus()
     } else if (!outside()) showExterior()
+    else if (walk.active) mode(false)
     else if (view === village && village.place) focus(null)
-  } else if (!outside() && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+  } else if (!walk.active && !outside() && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     const count = $('shots').children.length
     shot((view.shot + (e.key === 'ArrowRight' ? 1 : -1) + count) % count)
   }
@@ -208,7 +220,7 @@ for (const b of document.querySelectorAll('[data-view]'))
       focus(null)
     } else {
       exterior = castle ??= world(true)
-      showExterior()
+      showExterior(true)
     }
   }
 
@@ -223,13 +235,18 @@ function pinch() {
   return Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))
 }
 canvas.onpointerdown = (e) => {
+  if (walk.active) return walk.down(e)
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId, e)
   start = pointers.size === 1 ? e : null
   if (pointers.size === 2) distance = pinch()
 }
-canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId)
+canvas.onlostpointercapture = (e) => {
+  walk.up(e)
+  pointers.delete(e.pointerId)
+}
 canvas.onpointermove = (e) => {
+  if (walk.active) return walk.look(e)
   const last = pointers.get(e.pointerId)
   if (!last) return
   pointers.set(e.pointerId, e)
@@ -253,6 +270,7 @@ canvas.onpointermove = (e) => {
   update()
 }
 canvas.onpointerup = (e) => {
+  if (walk.active) return walk.up(e)
   if (!start || (!outside() && view.id !== 'hall')) return
   camera()
   view.camera.updateMatrixWorld()
@@ -292,9 +310,10 @@ canvas.onpointerup = (e) => {
 }
 canvas.onwheel = (e) => {
   e.preventDefault()
-  zoom(Math.exp(-e.deltaY * 0.001))
+  if (!walk.active) zoom(Math.exp(-e.deltaY * 0.001))
 }
 $('reset').onclick = () => {
+  if (walk.active) return walk.show(view, true)
   if (!outside()) shot(0)
   else if (view === village) focus(null)
   else Object.assign(view, { yaw: 0.19, pitch: 0.045, zoom: 1 })
@@ -326,5 +345,6 @@ $('download').onclick = async () => {
   }
 }
 window.addEventListener('resize', resize)
+walk.active = true
 resize()
 focus(null)

@@ -36,6 +36,7 @@ const white = 0xfffbea,
   bark = 0x805333
 function road(p, w, coords) {
   const path = new T.CatmullRomCurve3(coords.map(([x, z]) => new V(x, 0, z)))
+  p.userData.paths.push({ width: w, points: path.getPoints(64) })
   const pts = [],
     indices = []
   for (let i = 0; i <= 64; i++) {
@@ -52,6 +53,7 @@ function road(p, w, coords) {
   mesh(p, geo, 0xfbd183, 0, 0.12, 0).castShadow = false
 }
 function tree(p, x, z, h, pine) {
+  p.userData.trunks.push([x, z, ((pine ? 13 : 4) * h) / 50])
   const g = group(p, x, 0, z, rand() * PI, h / 50)
   cyl(g, bark, 0, 11, 0, 2, 3, 22, 7)
   if (pine) {
@@ -64,6 +66,7 @@ function tree(p, x, z, h, pine) {
   }
 }
 function fence(p, x, z, count, angle = 0) {
+  p.userData.fences.push([x, z, (count - 1) * 8, angle])
   const g = group(p, x, 0, z, angle)
   for (let i = 0; i < count; i++) {
     box(g, white, i * 8, 5, 0, 3, 10, 2)
@@ -287,6 +290,7 @@ function streets(p) {
 export function town(scene) {
   const model = group(scene, 0, 0, 0, 0, 1, '羊村')
   const park = group(model, 0, 0, 0, 0, 1, '青青草原')
+  park.userData = { paths: [], trunks: [], fences: [] }
   terrain(park)
   streets(park)
   field(park)
@@ -318,5 +322,5 @@ export function town(scene) {
   const water = group(model, -275, 0, -253, 0, 1, '水塔')
   tower(water)
   add(water.name, water, 188, 57, 0.08, 0.38)
-  return { model, places }
+  return { model, places, landscape: park.userData }
 }

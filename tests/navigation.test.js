@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { layout, move, nearby } from '../src/navigation.js'
+
+const village = layout({
+  places: [
+    { name: '大肥羊学校', root: { position: { x: 74, z: -193 }, scale: { x: 1 }, rotation: { y: 0 } } },
+    { name: '喜羊羊家', root: { position: { x: -170, z: -15 }, scale: { x: 1 }, rotation: { y: 0.53 } } },
+  ],
+  landscape: { trunks: [], fences: [] },
+})
+
+test('walking forward from the village reaches the school prompt', () => {
+  const p = { ...village.start }
+  for (let i = 0; i < 45; i++) move(village, p, 0, 1, 0.1)
+  assert.equal(nearby(village, p)?.room, 'school')
+})
+test('rotated house blocks sprinting perpendicular to the front wall', () => {
+  const p = { ...village.starts.喜羊羊家 }
+  assert.equal(nearby(village, p)?.room, 'happy')
+  move(village, p, 0, 1, 2, true)
+  const localZ = (p.x + 170) * Math.sin(0.53) + (p.z + 15) * Math.cos(0.53)
+  assert.ok(localZ >= 64 && localZ < 66)
+})
+test('walking diagonally has the same speed as walking straight', () => {
+  const p = { ...village.start }
+  move(village, p, 1, 1, 0.12)
+  assert.ok(Math.abs(Math.hypot(p.x - village.start.x, p.z - village.start.z) - village.speed * 0.12) < 1e-6)
+})
+test('gate and castle entrances block movement until interaction', () => {
+  const p = { ...village.starts.羊村大门 }
+  move(village, p, 0, 1, 2, true)
+  assert.ok(p.z > 241)
+  assert.equal(nearby(village, p)?.room, 'gate')
+  p.heading = Math.PI
+  assert.equal(nearby(village, p), undefined)
+  const castle = layout({}),
+    c = { ...castle.start }
+  move(castle, c, 0, 1, 6, true)
+  assert.equal(c.z, 68)
+  assert.equal(nearby(castle, c)?.room, 'hall')
+})
+test('hall passages lead to the kitchen and lab', () => {
+  const map = layout({ id: 'hall' })
+  for (const sign of [-1, 1]) {
+    const p = { ...map.start }
+    move(map, p, 0, 1, 120 / map.speed)
+    move(map, p, sign, 0, 2)
+    assert.equal(nearby(map, p)?.room, sign < 0 ? 'kitchen' : 'wolfLab')
+  }
+})
+test('room starts are clear, with the exit behind the visitor', () => {
+  for (const id of ['school', 'happy', 'beauty', 'lazy', 'lab', 'hall', 'kitchen', 'wolfLab']) {
+    const map = layout({ id }),
+      p = { ...map.start }
+    move(map, p, 0, 0, 0)
+    assert.deepEqual(p, map.start)
+    assert.equal(nearby(map, p), undefined)
+    const door = { x: 0, z: 123, heading: Math.PI }
+    assert.equal(nearby(map, door)?.room, 'exit')
+  }
+})
+test('tables, desks and curved obstacles stop large movement steps', () => {
+  for (const [id, offset, minZ] of [
+    ['lab', 0, 48],
+    ['school', -32, 98],
+    ['kitchen', 0, 39],
+    ['wolfLab', 0, 39],
+  ]) {
+    const map = layout({ id }),
+      p = { ...map.start }
+    p.x += offset
+    move(map, p, 0, 1, 3, true)
+    assert.ok(p.z >= minZ, id)
+  }
+})
