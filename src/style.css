@@ -580,7 +580,7 @@ button[aria-pressed='true'] {
     max-width: 112px;
     max-height: 112px;
   }
-  body:has(#roomTitle:not([hidden])) #roomTitle {
+  body:not(.walking):has(#roomTitle:not([hidden])) #roomTitle {
     top: calc(max(13px, env(safe-area-inset-top)) + 154px);
   }
 }
@@ -615,7 +615,7 @@ button[aria-pressed='true'] {
   .walking.touch #scenes {
     margin: auto;
   }
-  body:has(#roomTitle:not([hidden])) #roomTitle {
+  body:not(.walking):has(#roomTitle:not([hidden])) #roomTitle {
     top: 70px;
   }
   #action {
@@ -623,23 +623,6 @@ button[aria-pressed='true'] {
     right: 3vw;
     transform: none;
     bottom: 25px;
-  }
-}
-#aim {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 0 3px 1px #112b36aa;
-  pointer-events: none;
-}
-@media (max-width: 600px) {
-  #tools #mouseLook {
-    display: none;
   }
 }
 @media (max-height: 550px) and (pointer: coarse) {
@@ -651,5 +634,74 @@ button[aria-pressed='true'] {
   }
   .walking.touch #roomTitle button {
     padding: 0 7px;
+  }
+}
+#tools #perspective[aria-pressed='true'] {
+  background: #18674c;
+  color: white;
+}
+#findExit {
+  position: absolute;
+  top: calc(max(22px, env(safe-area-inset-top)) + 68px);
+  right: 2.4vw;
+  padding: 10px 15px;
+  background: #fffefa;
+  color: #18674c;
+  box-shadow: 0 3px 16px #0c33222b;
+  font-size: 14px;
+}
+@media (max-width: 800px) {
+  #findExit {
+    top: calc(max(13px, env(safe-area-inset-top)) + 55px);
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 360px) {
+  #tools button {
+    width: 32px;
+    height: 32px;
+  }
+  .brand img {
+    width: 32px;
+  }
+}
+
+@media (min-width: 801px) and (min-height: 551px) {
+  .following #action {
+    left: calc(50% + min(16vw, 25vh));
+    bottom: 22%;
+  }
+}
+.walking #roomTitle:not([hidden]) {
+  top: auto;
+  bottom: var(--footer-bottom);
+}
+@media (max-width: 1050px) {
+  .walking #roomTitle:not([hidden]) {
+    right: 2.4vw;
+    left: auto;
+    transform: none;
+    max-width: 66vw;
+    padding: 3px;
+  }
+  .walking #roomTitle button {
+    padding: 0 6px;
+    font-size: clamp(10px, 3vw, 13px);
+  }
+  .walking:has(#roomTitle:not([hidden])) #walkHelp {
+    display: none;
+  }
+}
+
+@media (max-height: 550px) {
+  .walking:has(#roomTitle:not([hidden])) #action {
+    bottom: calc(var(--footer-bottom) + 52px);
+  }
+}
+@media (max-width: 900px) and (min-height: 511px) {
+  .walking:not(.touch) #exit {
+    left: 2.4vw;
+    bottom: 0;
+    transform: none;
   }
 }

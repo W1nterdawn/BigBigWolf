@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { layout, move, nearby } from './navigation.js'
+import { passage } from './portals.js'
+import { layout, move, nearby, boomLimit } from './navigation.js'
 
 const $ = (id) => document.getElementById(id)
 const clamp = T.MathUtils.clamp
@@ -103,6 +104,55 @@ export function createWalk(village, update, travel) {
     pos,
     action,
     lastTime = 0
+  // Match the heading arrow on the minimap in the elevated view.
+  const marker = new T.Group()
+  const shape = new T.Shape()
+  shape.moveTo(0, 0.43)
+  shape.lineTo(-0.29, -0.32)
+  shape.lineTo(0, -0.19)
+  shape.lineTo(0.29, -0.32)
+  shape.closePath()
+  const arrow = new T.ShapeGeometry(shape)
+  for (const [color, scale, y] of [
+    [0xffffff, 1.22, 0],
+    [0x145a61, 1, 0.01],
+  ]) {
+    const layer = new T.Mesh(arrow, new T.MeshBasicMaterial({ color, depthWrite: false }))
+    layer.scale.setScalar(scale)
+    layer.rotation.x = -Math.PI / 2
+    layer.position.y = y
+    layer.renderOrder = y ? 3 : 2
+    marker.add(layer)
+  }
+  let elevated = false,
+    resetArm = true,
+    opening = null,
+    portal,
+    arm = 0
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  function perspective() {
+    document.body.classList.toggle('following', active && elevated)
+    $('perspective').hidden = !active
+    $('perspective').setAttribute('aria-pressed', String(elevated))
+    $('perspective').title = elevated ? '切到第一人称 (V)' : '切到俯视跟随 (V)'
+    $('perspective').setAttribute('aria-label', $('perspective').title)
+    marker.visible = active && elevated
+    resetArm = true
+    update()
+  }
+  $('perspective').onclick = () => {
+    elevated = !elevated
+    perspective()
+  }
+  function findExit() {
+    if (!current.id || opening) return
+    const { door } = portal
+    pos.heading = Math.atan2(door.x - pos.x, pos.z - door.z)
+    pos.pitch = 0
+    resetArm = true
+    update()
+  }
+  $('findExit').onclick = findExit
   const records = new WeakMap(),
     keys = new Set()
   const paper = plan(village),
@@ -115,39 +165,8 @@ export function createWalk(village, update, travel) {
     drag = null
   const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
   document.body.classList.toggle('touch', touch)
-  const canvas = $('stage')
-  const mouseLook = $('mouseLook')
-  let lockAvailable = !!canvas.requestPointerLock && !touch
-  const locked = () => document.pointerLockElement === canvas
-  function help() {
-    mouseLook.hidden = !active || !lockAvailable
-    $('aim').hidden = !locked()
-    $('walkHelp').textContent = touch
-      ? '左侧摇杆移动 · 滑动环视'
-      : locked()
-        ? 'WASD 移动　E 互动　Esc 释放鼠标'
-        : 'WASD 移动　Shift 加速　拖动转向'
-  }
-  function fallback() {
-    lockAvailable = false
-    help()
-  }
-  mouseLook.onclick = async () => {
-    try {
-      await canvas.requestPointerLock()
-    } catch {
-      fallback()
-    }
-  }
-  document.addEventListener('pointerlockerror', fallback)
-  document.addEventListener('pointerlockchange', () => {
-    halt()
-    help()
-  })
-  document.addEventListener('mousemove', (e) => {
-    if (active && locked()) turn(e.movementX, e.movementY, 0.0024)
-  })
   function turn(dx, dy, rate) {
+    if (opening) return
     pos.heading += dx * rate
     pos.pitch = clamp(pos.pitch - dy * rate, -1.12, 1.23)
     update()
@@ -161,13 +180,32 @@ export function createWalk(village, update, travel) {
   }
   function show(view, reset = false, place) {
     halt()
+    opening = null
     current = view
+    view.scene.add(marker)
+    perspective()
+    $('findExit').hidden = !active || !view.id
     if (!records.has(view)) {
       const route = layout(view)
       const shell = view.id ? enclosure(view) : null
-      records.set(view, { route, pos: { ...route.start }, shell })
+      records.set(view, {
+        route,
+        pos: { ...route.start },
+        shell,
+        portal: view.id
+          ? passage(
+              view,
+              route.doors.find((door) => door.back),
+            )
+          : null,
+      })
     }
     const record = records.get(view)
+    portal = record.portal
+    if (portal) {
+      portal.root.visible = active
+      portal.open(0)
+    }
     route = record.route
     pos = record.pos
     if (record.shell) record.shell.visible = active
@@ -178,7 +216,8 @@ export function createWalk(village, update, travel) {
     $('radar').hidden = !active || view !== village
     $('stick').hidden = !active || !touch
     $('walkHelp').hidden = !active
-    help()
+    if (view.rear) view.rear.visible = true
+    $('walkHelp').textContent = touch ? '左侧摇杆移动 · 滑动环视' : 'WASD 移动　Shift 跑　V 视角　E 互动'
     $('action').hidden = true
     action = null
     update()
@@ -220,27 +259,54 @@ export function createWalk(village, update, travel) {
     const right = strafe + held('KeyD') - held('KeyA')
     const forward = stride + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
     const turning = held('ArrowRight') - held('ArrowLeft')
-    if (right || forward || turning) {
+    const running = held('ShiftLeft', 'ShiftRight') || Math.hypot(stride, strafe) > 0.95
+    if (opening) {
+      const t = clamp((now - opening.start) / 420, 0, 1)
+      opening.open(t * t * (3 - 2 * t))
+      if (t >= 1) {
+        const destination = opening.door.room
+        opening = null
+        travel(destination)
+        return camera(aspect)
+      }
+      update()
+    } else if (right || forward || turning) {
       pos.heading += turning * dt * 1.95
-      move(
-        route,
-        pos,
-        right,
-        forward,
-        dt,
-        held('ShiftLeft', 'ShiftRight') || Math.hypot(stride, strafe) > 0.95,
-      )
+      move(route, pos, right, forward, dt, running)
       lastTime = now
       update()
     } else lastTime = 0
     const cam = current.camera
-    cam.position.set(pos.x, route.eye, pos.z)
-    cam.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
     cam.aspect = aspect
-    cam.fov = clamp(70 / Math.min(1, Math.sqrt(aspect)), 66, 93)
+    if (elevated) {
+      const room = !!current.id
+      const h = room ? 33 : current === village ? 15 : 39
+      const ground = current.id === 'school' && pos.z < -62 ? 11 : room ? 0.6 : 0.34
+      marker.position.set(pos.x, ground + h * 0.045, pos.z)
+      marker.scale.setScalar(h * 0.68)
+      marker.rotation.y = -pos.heading
+      const angle = clamp(0.82 - pos.pitch * 0.8, 0.36, 1.35)
+      const radius = h * (room ? 3.1 : 4.1)
+      const desired = radius * Math.cos(angle)
+      const limit = boomLimit(route, pos, desired, room)
+      arm = resetArm ? limit : Math.min(limit, arm + h * dt * 6)
+      resetArm = false
+      if (limit - arm > 0.01) update()
+      const rise = radius * Math.sin(angle) + Math.max(0, desired - arm) * 0.59
+      const height = clamp(ground + h * 0.62 + rise, h * 0.28, room ? 132 : Infinity)
+      cam.position.set(pos.x - arm * Math.sin(pos.heading), height, pos.z + arm * Math.cos(pos.heading))
+      const pitch = Math.atan2(ground + h * 0.62 - height, arm)
+      cam.rotation.set(pitch + 0.16, -pos.heading, 0, 'YXZ')
+      cam.fov = clamp(61 / Math.min(1, Math.sqrt(aspect)), 61, 78)
+    } else {
+      cam.position.set(pos.x, route.eye + (current.id === 'school' && pos.z < -62 ? 11 : 0), pos.z)
+      cam.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
+      cam.fov = clamp(70 / Math.min(1, Math.sqrt(aspect)), 66, 93)
+    }
+    if (current.rear) current.rear.visible = !elevated || cam.position.z < 138
     cam.updateProjectionMatrix()
     if (current === village) drawMap()
-    const next = nearby(route, pos)
+    const next = opening ? null : nearby(route, pos)
     if (action !== next) {
       action = next
       $('action').hidden = !action
@@ -250,7 +316,7 @@ export function createWalk(village, update, travel) {
             ? pos.z > 236
               ? '走进羊村'
               : '走出村门'
-            : action.room === 'exit'
+            : action.back
               ? action.label
               : '进入' + action.label
       }
@@ -262,7 +328,13 @@ export function createWalk(village, update, travel) {
     halt()
     if (room === 'gate') {
       const inside = pos.z > 236
+      resetArm = true
       Object.assign(pos, { x: 0, z: inside ? 204 : 270, heading: inside ? 0 : Math.PI, pitch: 0 })
+      update()
+    } else if (action.back && !reduced.matches) {
+      opening = { ...portal, start: performance.now() }
+      action = null
+      $('action').hidden = true
       update()
     } else travel(room)
   }
@@ -299,6 +371,8 @@ export function createWalk(village, update, travel) {
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   window.addEventListener('keydown', (e) => {
     if (!active || e.metaKey || e.ctrlKey || e.altKey || !$('locations').hidden) return
+    if (e.code === 'KeyV' && !e.repeat) $('perspective').click()
+    if (e.code === 'KeyF' && !e.repeat) findExit()
     if (e.code === 'KeyE' && !e.repeat) interact()
     if (!controls.has(e.code)) return
     e.preventDefault()
@@ -310,7 +384,6 @@ export function createWalk(village, update, travel) {
       return active
     },
     set active(value) {
-      if (!value && locked()) document.exitPointerLock()
       active = value
       document.body.classList.toggle('walking', value)
       $('roam').setAttribute('aria-pressed', String(value))
@@ -321,11 +394,7 @@ export function createWalk(village, update, travel) {
     camera,
     interact,
     down(e) {
-      if (locked()) {
-        interact()
-        return
-      }
-      if (drag) return
+      if (drag || e.button !== 0) return
       e.target.setPointerCapture(e.pointerId)
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0 }
     },
@@ -333,6 +402,7 @@ export function createWalk(village, update, travel) {
       if (e.pointerId !== drag?.id) return
       const dx = e.clientX - drag.x,
         dy = e.clientY - drag.y
+      if (!drag.distance && Math.hypot(dx, dy) < 6) return
       drag.x = e.clientX
       drag.y = e.clientY
       drag.distance += Math.hypot(dx, dy)
@@ -341,8 +411,16 @@ export function createWalk(village, update, travel) {
     },
     up(e) {
       if (e.pointerId !== drag?.id) return
-      if (drag.distance < 6 && e.type === 'pointerup') interact()
+      const tap = !drag.distance && e.type === 'pointerup'
       drag = null
+      // Only a hit on the actual door can trigger a tap. Empty space never turns the camera.
+      if (!tap || !action?.back) return
+      const ray = new T.Raycaster()
+      ray.setFromCamera(
+        new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+        current.camera,
+      )
+      if (ray.intersectObject(current.hinge ?? portal.root).length) interact()
     },
   }
 }

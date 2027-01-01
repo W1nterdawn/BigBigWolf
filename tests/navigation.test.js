@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layout, move, nearby } from '../src/navigation.js'
+import { layout, move, nearby, boomLimit } from '../src/navigation.js'
 
 const village = layout({
   places: [
@@ -44,20 +44,25 @@ test('hall passages lead to the kitchen and lab', () => {
   const map = layout({ id: 'hall' })
   for (const sign of [-1, 1]) {
     const p = { ...map.start }
-    move(map, p, 0, 1, 120 / map.speed)
+    move(map, p, 0, 1, p.z / map.speed)
     move(map, p, sign, 0, 2)
     assert.equal(nearby(map, p)?.room, sign < 0 ? 'kitchen' : 'wolfLab')
   }
 })
-test('room starts are clear, with the exit behind the visitor', () => {
+test('all eight indoor spawns have a clear route to their modeled return door', () => {
   for (const id of ['school', 'happy', 'beauty', 'lazy', 'lab', 'hall', 'kitchen', 'wolfLab']) {
     const map = layout({ id }),
       p = { ...map.start }
     move(map, p, 0, 0, 0)
     assert.deepEqual(p, map.start)
     assert.equal(nearby(map, p), undefined)
-    const door = { x: 0, z: 123, heading: Math.PI }
-    assert.equal(nearby(map, door)?.room, 'exit')
+    const door = map.doors.find((d) => d.back)
+    p.heading = Math.atan2(door.x - p.x, p.z - door.z)
+    const distance = Math.hypot(p.x - door.x, p.z - door.z)
+    move(map, p, 0, 1, (distance - 26) / map.speed)
+    assert.equal(nearby(map, p)?.room, ['kitchen', 'wolfLab'].includes(id) ? 'hall' : 'exit', id)
+    p.heading += Math.PI
+    assert.equal(nearby(map, p), undefined, id)
   }
 })
 test('tables, desks and curved obstacles stop large movement steps', () => {
@@ -73,4 +78,24 @@ test('tables, desks and curved obstacles stop large movement steps', () => {
     move(map, p, 0, 1, 3, true)
     assert.ok(p.z >= minZ, id)
   }
+})
+
+test('returning from a side room places the visitor facing into the hall', () => {
+  const map = layout({ id: 'hall' })
+  for (const id of ['kitchen', 'wolfLab']) {
+    const p = { ...map.starts[id] }
+    assert.equal(nearby(map, p), undefined)
+    p.heading += Math.PI
+    assert.equal(nearby(map, p)?.room, id)
+  }
+})
+
+test('camera retracts before walls, the kitchen pot and rotated buildings', () => {
+  const map = layout({ id: 'kitchen' })
+  assert.ok(boomLimit(map, { x: 0, z: 130, heading: 0 }, 88, true) <= 15)
+  assert.ok(boomLimit(map, { x: 0, z: 75, heading: Math.PI }, 88, true) < 42)
+  const p = { ...village.starts.喜羊羊家 }
+  assert.equal(boomLimit(village, p, 60, false), 60)
+  p.heading += Math.PI
+  assert.ok(Math.abs(boomLimit(village, p, 60, false) - 35.5) < 0.01)
 })

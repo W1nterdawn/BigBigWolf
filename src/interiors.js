@@ -173,34 +173,102 @@ function school(p) {
   ring(back, wood, -76, 65, 8, 13.5, 0.6).rotation.y = 0.36
   box(back, 0xa7daef, 76, 28, 7, 26, 56, 22)
   cyl(back, 0xe9916b, 76, 68, 7, 0.1, 22, 25, 4)
+  return { rear: back }
 }
 // Green stepped bed, yellow latch and blocks in the early bedroom still.
 function happy(p) {
   walls(p, 0xffe4bc, 0xe6d087, 0xb08048)
   const olive = 0xb9ae61
+  // Keep the original room door separate from the static draw batches.
+  const hinge = group(p, -22, 0, -98)
+  const door = group(hinge, 36)
+  const edge = 0x54472c
+  const contour = [
+    [-32, 0],
+    [-36, 83],
+    [-21, 91],
+    [0, 92],
+    [21, 91],
+    [36, 83],
+    [32, 0],
+  ]
+  face(door, edge, 0, 0, 0, contour, 1.7, 0.5)
   face(
-    p,
+    door,
     olive,
-    14,
     0,
-    -98,
-    [
-      [-32, 0],
-      [-32, 84],
-      [-18, 92],
-      [18, 92],
-      [32, 84],
-      [32, 0],
-    ],
-    2,
-    0.9,
+    0.6,
+    1.7,
+    contour.map(([x, y]) => [x * 0.977, y * 0.983]),
+    0.6,
+    0.2,
   )
-  box(p, wood, 14, 65, -95, 47, 20, 2)
-  box(p, 0xabcbe8, 14, 65, -94, 44, 17, 2)
-  ball(p, 0xffce38, 34, 32, -93, 4)
-  clock(p, 14, 109, -96)
-  pane(p, 81, 76, -97, 42, 43, olive)
-  for (const y of [69, 83]) box(p, olive, 81, y, -93, 42, 2, 2)
+  // Pair of curved grooves either side of the inset window.
+  for (const path of [
+    [
+      [-33, 52],
+      [-17, 43],
+      [-5, 21],
+      [-2, 1],
+    ],
+    [
+      [-33, 40],
+      [-24, 33],
+      [-20, 19],
+      [-19, 1],
+    ],
+    [
+      [3, 60],
+      [8, 44],
+      [20, 29],
+      [32, 21],
+    ],
+    [
+      [13, 60],
+      [18, 49],
+      [24, 42],
+      [33, 38],
+    ],
+  ])
+    curve(
+      door,
+      0x8f803e,
+      path.map(([x, y]) => [x, y, 2.6]),
+      0.34,
+    )
+  box(door, edge, 0, 69, 3, 50, 23, 1.4, 0.6)
+  box(door, 0xb6c9ed, 0, 69, 3.8, 47, 20, 0.6)
+  face(door, 0xe5f4ff, 0, 69, 4.13, [
+    [-17, 9.9],
+    [-9, 9.9],
+    [15, -9.9],
+    [2, -9.9],
+  ])
+  face(door, 0xd9eeff, 0, 69, 4.13, [
+    [-23.4, 1],
+    [-16, -9.9],
+    [-23.4, -9.9],
+  ])
+  ball(door, 0xab7b2e, 26, 35, 3, 4.7, 4.7, 1)
+  ball(door, 0xffdf48, 26, 35, 4, 4, 4, 2.7, 24)
+  ball(door, edge, 26, 34, 6.65, 0.38, 0.9, 0.18)
+  ball(door, ivory, 24.6, 36.7, 6.26, 0.74, 0.55, 0.25)
+  const dial = group(p, 13, 109, -96, 0, 1.3)
+  clock(dial, 0, 0, 0)
+  for (const x of [81, 104]) {
+    box(p, edge, x, 80, -98, 23, 51, 2)
+    box(p, olive, x, 80, -96.9, 21.8, 49.7, 1.1)
+    for (const y of [65, 80, 95]) {
+      box(p, edge, x, y, -96, 16, 13, 1)
+      box(p, 0x99b7d9, x, y, -95.4, 14.5, 11.5, 0.6)
+      face(p, 0xd3e8f8, x, y, -95, [
+        [-6, -5.6],
+        [-1, -5.6],
+        [6, 5.6],
+        [2, 5.6],
+      ])
+    }
+  }
   frame(p, -61, 75, -97, 45, 47, wood)
   const g = group(p, -75, 0, -17)
   box(g, 0xbd723b, 0, 13, 0, 76, 26, 95, 2)
@@ -215,18 +283,6 @@ function happy(p) {
   cyl(p, 0xffcb42, -33, 20, 79, 0.1, 7, 13, 4)
   box(p, 0xa861ba, -17, 4, 88, 18, 8, 9, 1)
   box(p, wood, -7, 4, 65, 12, 8, 22)
-  for (const offset of [-6, 12])
-    curve(
-      p,
-      0x998746,
-      [
-        [-17, offset + 34, -95],
-        [0, offset + 23, -95],
-        [8, offset + 8, -95],
-        [10, 1, -95],
-      ],
-      0.48,
-    )
   const machine = group(p, 66, 0, -20, -0.24)
   box(machine, oak, 0, 9, 0, 36, 18, 26, 1)
   box(machine, 0x536077, 0, 36, 0, 44, 36, 28, 2)
@@ -266,6 +322,7 @@ function happy(p) {
       ],
       1.1,
     )
+  return { hinge }
 }
 function beauty(p) {
   walls(p, 0xffc49a, 0xf59397, 0xad5845)
@@ -606,8 +663,10 @@ export function inside(id) {
   const dark = ['hall', 'kitchen', 'wolfLab'].includes(id)
   scene.background = new T.Color(dark ? 0x221c36 : 0xffedd8)
   const model = group(scene, 0, 0, 0, 0, 1, room.title)
-  room.build(model)
+  const parts = room.build(model) ?? {}
+  for (const part of Object.values(parts)) part.removeFromParent()
   batch(model)
+  for (const part of Object.values(parts)) model.add(part)
   const key = new T.DirectionalLight(dark ? 0xbccfff : 0xffedcb, dark ? 1.15 : 1.65)
   key.position.set(-74, 186, 101)
   key.castShadow = true
@@ -618,7 +677,7 @@ export function inside(id) {
     key,
     new T.HemisphereLight(dark ? 0xd8d6ff : 0xfffaff, dark ? 0xd4aadf : 0xffe1c6, dark ? 1.5 : 1.83),
   )
-  return { id, model, scene, camera: new T.PerspectiveCamera(50, 1, 0.35, 660), dark }
+  return { ...parts, id, model, scene, camera: new T.PerspectiveCamera(50, 1, 0.35, 660), dark }
 }
 export function composeRoom(view, aspect) {
   const { camera, shot, yaw, pitch, zoom } = view

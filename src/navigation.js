@@ -39,6 +39,7 @@ const furniture = {
   ],
   happy: [
     [-74, -17, 79, 98],
+    [-21, 74, 40, 40],
     [-64, 42, 58, 33],
     [63, -20, 73, 41, -0.24],
   ],
@@ -99,20 +100,36 @@ export function layout(view) {
     if (id === 'kitchen') circles.push([0, -24, 59])
     if (id === 'hall')
       doors.push(
-        { x: -108, z: 0, room: 'kitchen', label: '狼堡厨房', range: 51 },
-        { x: 108, z: 0, room: 'wolfLab', label: '灰太狼实验室', range: 51 },
+        { x: -110, z: 0, yaw: Math.PI / 2, room: 'kitchen', label: '狼堡厨房', range: 51 },
+        { x: 110, z: 0, yaw: -Math.PI / 2, room: 'wolfLab', label: '灰太狼实验室', range: 51 },
       )
-    doors.push({ x: 0, z: 147, room: 'exit', label: '返回室外', range: 30, behind: true })
+    const toHall = id === 'kitchen' || id === 'wolfLab'
+    doors.push({
+      ...(id === 'school'
+        ? { x: -118, z: 113, yaw: Math.PI / 2 }
+        : id === 'happy'
+          ? { x: 14, z: -98, yaw: 0 }
+          : { x: 0, z: 154, yaw: Math.PI }),
+      room: toHall ? 'hall' : 'exit',
+      label: toHall ? '返回大厅' : '返回室外',
+      range: 49,
+      back: true,
+    })
+    if (id === 'hall') {
+      starts.kitchen = spawn(-70, 0, Math.PI / 2, -0.08)
+      starts.wolfLab = spawn(70, 0, -Math.PI / 2, -0.08)
+    }
     return {
       boxes,
       circles,
       doors,
       starts,
+      rearLimit: id === 'school' ? 200 : 144,
       bounds: [-109, 109, -87, 139],
       radius: 5,
       eye: 54,
       speed: 68,
-      start: spawn(id === 'school' ? 32 : 0, 120, 0, -0.1),
+      start: spawn(id === 'school' ? 32 : id === 'happy' ? 12 : 0, id === 'school' ? 111 : 72, 0, -0.09),
     }
   }
   if (!places) {
@@ -122,6 +139,7 @@ export function layout(view) {
       circles,
       doors,
       starts,
+      castle: true,
       bounds: [-103, 103, 68, 660],
       radius: 9,
       eye: 40,
@@ -241,7 +259,47 @@ export function nearby(map, p) {
     const dx = d.x - p.x,
       dz = d.z - p.z
     if (hypot(dx, dz) > d.range) return false
-    if (d.behind) return cos(p.heading) < -0.25
+    if (d.yaw !== undefined && !d.back && dx * sin(p.heading) - dz * cos(p.heading) < -0.01) return false
+    if (d.back) return dx * sin(p.heading) - dz * cos(p.heading) > 0.2 * hypot(dx, dz)
     return d.room !== 'gate' || dz * cos(p.heading) < 0
   })
+}
+
+// Clip the horizontal camera arm to the room shell or outdoor collision volumes.
+// The remaining distance is taken up vertically to keep the player in frame.
+export function boomLimit(map, p, length, indoor) {
+  const dx = -sin(p.heading),
+    dz = cos(p.heading)
+  const pad = indoor ? 6 : 2
+  let limit = length
+  if (indoor) {
+    if (dx !== 0) limit = Math.min(limit, ((dx > 0 ? 119 - pad : pad - 119) - p.x) / dx)
+    if (dz !== 0) limit = Math.min(limit, ((dz > 0 ? map.rearLimit : pad - 100) - p.z) / dz)
+  } else {
+    if (map.castle && dz < 0) limit = Math.min(limit, (60 - p.z) / dz)
+    for (const box of map.boxes) {
+      const x = p.x - box.x,
+        z = p.z - box.z
+      if (Math.abs(x) > box.reach + limit + pad || Math.abs(z) > box.reach + limit + pad) continue
+      const u = x * box.c - z * box.s,
+        v = x * box.s + z * box.c
+      const du = dx * box.c - dz * box.s || 1e-9,
+        dv = dx * box.s + dz * box.c || 1e-9
+      const a = (-box.w - pad - u) / du,
+        b = (box.w + pad - u) / du
+      const c = (-box.d - pad - v) / dv,
+        d = (box.d + pad - v) / dv
+      const entry = Math.max(Math.min(a, b), Math.min(c, d))
+      if (entry >= 0 && entry <= Math.min(Math.max(a, b), Math.max(c, d))) limit = Math.min(limit, entry)
+    }
+  }
+  for (const [x, z, r] of map.circles) {
+    const u = x - p.x,
+      v = z - p.z,
+      t = u * dx + v * dz
+    if (t <= 0) continue
+    const d = (r + (indoor ? 2 : pad)) ** 2 - (u * dz - v * dx) ** 2
+    if (d >= 0) limit = Math.min(limit, t - Math.sqrt(d))
+  }
+  return Math.max(0, limit)
 }

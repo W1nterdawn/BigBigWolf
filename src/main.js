@@ -148,6 +148,7 @@ function button(parent, label, action) {
   return b
 }
 function enter(id) {
+  const from = view.id
   if (!interiors.has(id)) interiors.set(id, inside(id))
   view = interiors.get(id)
   menu(false)
@@ -169,7 +170,7 @@ function enter(id) {
   Object.keys(rooms[id].shots).forEach((label, i) => button($('shots'), label, () => shot(i)))
   help.textContent = '拖动环视 · 滚轮缩放'
   $('shots').hidden = walk.active
-  walk.show(view, true)
+  walk.show(view, true, from)
   shot(0)
 }
 $('exit').onclick = () => showExterior()
@@ -201,7 +202,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!locations.hidden && !$('places').contains(e.target) && !$('radar').contains(e.target)) menu(false)
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !document.pointerLockElement) {
+  if (e.key === 'Escape') {
     if (!locations.hidden) {
       menu(false)
       $('jump').focus()
@@ -256,7 +257,10 @@ canvas.onpointermove = (e) => {
     distance = d
     return
   }
-  if (start && Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) > 5) start = null
+  if (start) {
+    if (Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) <= 5) return
+    start = null
+  }
   const dx = (e.clientX - last.clientX) * 0.004,
     dy = (e.clientY - last.clientY) * 0.004
   if (!outside()) {
@@ -328,21 +332,6 @@ $('capture').onclick = () => {
   link.href = canvas.toDataURL('image/png')
   link.download = (view.place?.name ?? view.model.name) + '.png'
   link.click()
-}
-$('download').onclick = async () => {
-  const button = $('download'),
-    model = view.model,
-    id = view.id ?? (view === village ? 'village' : 'castle')
-  button.disabled = true
-  try {
-    const { saveModel } = await import('./export.js')
-    await saveModel(model, id === 'lab' ? 'laboratory' : id)
-  } catch (error) {
-    console.error(error)
-    alert('下载失败，请重试')
-  } finally {
-    button.disabled = false
-  }
 }
 window.addEventListener('resize', resize)
 walk.active = true
