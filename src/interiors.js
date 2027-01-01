@@ -1,3 +1,5 @@
+import { castleShell, grandHall, bedroom } from './castle-rooms.js'
+import { castleRooms } from './castle-plan.js'
 import * as T from 'three'
 import {
   PI,
@@ -448,27 +450,10 @@ function lamp(p, x, z) {
   light.position.set(x, 59, z + 7)
   p.add(light)
 }
-function archway(p) {
-  arch(p, purple, 0, 0, 0, 49, 104, 3)
-  arch(p, 0x7976a0, 0, 0, 3, 39, 96, 2)
-  arch(p, 0x0c0c19, 0, 0, 5, 32, 89, 2)
-}
-function hall(p) {
-  walls(p, 0x392c40, 0x231930, purple)
-  for (const s of both) {
-    const doorway = group(p, 116 * s, 0, 0, (-PI / 2) * s)
-    archway(doorway)
-    for (const panel of doorway.children) panel.userData.passage = s < 0 ? 'kitchen' : 'wolfLab'
-    for (let i = 0; i < 6; i++) {
-      const pts = []
-      for (let j = 0; j <= 18; j++) {
-        const t = j / 18
-        pts.push([s * (11 + t * 110), 136 - (36 + i * 8) * sin(PI * t) - i * 2, -92 + i * 2])
-      }
-      curve(p, i % 2 ? 0x403852 : 0x322c47, pts, 6, 32)
-    }
-    lamp(p, s * 49, -54)
-  }
+function hall(root) {
+  grandHall(root)
+  const p = group(root, 0, 0, -127)
+  for (const s of both) lamp(p, s * 49, -54)
   face(
     p,
     purple,
@@ -494,16 +479,16 @@ function hall(p) {
     for (let i = -1; i <= 1; i++) box(throne, 0x9c5979, i * 7, 20 + j * 6, 5, 6.8, 6, 4, 1)
   box(throne, 0x915471, 0, 14, 9, 26, 5, 19, 1)
   for (const s of both) box(throne, midnight, 13 * s, 10, 10, 4, 20, 19, 1)
-  const rug = group(p, 0, 0.5, 42)
+  const rug = group(root, 0, 0.65, -12)
   rug.rotation.x = -PI / 2
-  paw(rug, 0, 0, 0, 68, 0x68597e)
-  paw(rug, 0, 0, 0.4, 61, 0x34263d)
+  paw(rug, 0, 0, 0, 103, 0x68597e)
+  paw(rug, 0, 0, 0.4, 97, 0x34263d)
 }
 function wolfLab(p) {
-  walls(p, 0x28253b, 0x302941, 0x211e34)
+  castleShell(p, 'wolfLab', 0x28253b, 0x302941)
   const blue = 0x2d4369
-  for (const y of [4, 43, 83, 123]) box(p, blue, -44, y, -72, 138, 5, 32, 1)
-  for (const x of [-108, 19]) box(p, blue, x, 62, -72, 6, 124, 32)
+  for (const y of [4, 43, 83, 123]) box(p, blue, -44, y, -134, 138, 5, 32, 1)
+  for (const x of [-108, 19]) box(p, blue, x, 62, -134, 6, 124, 32)
   function flask(x, y, z, c, r) {
     ball(p, 0xa3bbd2, x, y + r * 0.55, z, r, r * 0.6, r * 0.85, 20)
     cyl(p, 0x839cb6, x, y + r * 1.43, z, r * 0.29, r * 0.24, r * 0.9)
@@ -517,20 +502,20 @@ function wolfLab(p) {
         y = 7 + j * 40
       const c = [0x356def, 0x8874d8, 0xf89573, 0xf296bc, 0x2966da][(j * 2 + i) % 5]
       if (i === 2 || i === 4) {
-        cyl(p, 0x7083a4, x, y + 10, -66, 3, 3, 20)
-        ring(p, 0xacc9eb, x, y + 20, -66, 3, 0.8)
-        cyl(p, c, x, y + 3, -66, 3.1, 3.1, 6)
-      } else flask(x, y, -67, c, 8 + i * 0.6)
+        cyl(p, 0x7083a4, x, y + 10, -128, 3, 3, 20)
+        ring(p, 0xacc9eb, x, y + 20, -128, 3, 0.8)
+        cyl(p, c, x, y + 3, -128, 3.1, 3.1, 6)
+      } else flask(x, y, -129, c, 8 + i * 0.6)
     }
   for (let i = 1; i <= 4; i++) {
-    rod(p, 0xb4c1d9, [15, 120, -55], [15 - 10 * i, 120 - (5 - i) * 9, -55], 0.27)
+    rod(p, 0xb4c1d9, [15, 120, -117], [15 - 10 * i, 120 - (5 - i) * 9, -117], 0.27)
     curve(
       p,
       0xb4c1d9,
       [
-        [15 - i * 9, 120, -55],
-        [15 - i * 6, 120 - 6 * i, -55],
-        [15, 120 - i * 9, -55],
+        [15 - i * 9, 120, -117],
+        [15 - i * 6, 120 - 6 * i, -117],
+        [15, 120 - i * 9, -117],
       ],
       0.25,
     )
@@ -538,7 +523,7 @@ function wolfLab(p) {
   box(p, 0x734962, 27, 19, 9, 151, 38, 48, 2)
   box(p, 0xaa7081, 27, 39, 9, 155, 4, 50, 1)
   for (let j = 0; j < 6; j++)
-    for (let k = 0; k < 4; k++) box(p, 0x332a45, 35 + j * 15 + (k % 2) * 7, 12 + k * 10, -99, 14.6, 9.6, 1)
+    for (let k = 0; k < 4; k++) box(p, 0x332a45, 35 + j * 15 + (k % 2) * 7, 12 + k * 10, -161, 14.6, 9.6, 1)
   for (let i = 0; i < 3; i++) {
     cyl(p, 0x808ab0, 6 + i * 8, 51, 10, 2.5, 2.5, 20)
     ring(p, 0xb5c7ee, 6 + i * 8, 61, 10, 2.5, 0.7)
@@ -555,9 +540,9 @@ function wolfLab(p) {
   flask(83, 41, 3, 0xbd7133, 9)
 }
 function kitchen(p) {
-  walls(p, 0x494151, 0x312938, 0x211c31)
-  for (let i = -4; i <= 4; i++)
-    for (let j = -3; j <= 5; j++) if ((i + j) % 2 === 0) box(p, 0x3c344a, 26 * i, 0.1, 26 * j, 26, 0.2, 26)
+  castleShell(p, 'kitchen', 0x494151, 0x312938)
+  for (let i = -6; i <= 6; i++)
+    for (let j = -5; j <= 7; j++) if ((i + j) % 2 === 0) box(p, 0x3c344a, 26 * i, 0.1, 26 * j, 26, 0.2, 26)
   const kettle = group(p, 0, 0, -24)
   ball(kettle, 0x544459, 0, 36, 0, 58, 34, 52, 48)
   cyl(kettle, 0x544459, 0, 52, 0, 49, 56, 28, 48)
@@ -597,10 +582,10 @@ function kitchen(p) {
     )
   for (let j = 0; j < 3; j++)
     for (let i = 0; i < 3 - j; i++) cyl(p, 0x272338, -95 + i * 14 + j * 7, 9 + j * 17, -68, 7, 7, 18)
-  box(p, midnight, -57, 95, -97, 38, 32, 4, 1)
-  ring(p, honey, -57, 95, -93, 13, 1.4, false)
+  box(p, midnight, -57, 95, -159, 38, 32, 4, 1)
+  ring(p, honey, -57, 95, -155, 13, 1.4, false)
   for (let i = 0; i < 6; i++)
-    ball(p, oak, -57 + 7 * cos((i * PI) / 3), 95 + 7 * sin((i * PI) / 3), -93, 6, 2, 1).rotation.z =
+    ball(p, oak, -57 + 7 * cos((i * PI) / 3), 95 + 7 * sin((i * PI) / 3), -155, 6, 2, 1).rotation.z =
       (i * PI) / 3 + 0.6
 }
 
@@ -641,26 +626,44 @@ export const rooms = {
     build: villageLab,
     shots: { 全景: front, 培养罐: [-13, 49, 23, -60, 43, -71], 控制台: [14, 54, 37, 38, 43, -62] },
   },
+  bedroom: {
+    title: '狼堡卧室',
+    build: bedroom,
+    shots: {
+      卧室: [-6, 64, 154, 0, 44, -63],
+      床边: [-99, 58, 53, -35, 39, -78],
+      窗台: [40, 62, 89, -155, 63, 40],
+    },
+  },
   hall: {
     title: '狼堡大厅',
     build: hall,
-    shots: { 大厅: [0, 66, 151, 0, 44, -41], 王座: [-3, 42, 47, 0, 46, -60], 爪印: [0, 115, 117, 0, 0, 32] },
+    shots: {
+      大厅: [0, 83, 148, 0, 91, -110],
+      王座: [-3, 42, -80, 0, 46, -187],
+      二层回廊: [-144, 191, -309, 36, 116, 14],
+      楼梯: [54, 45, 92, 133, 60, -90],
+    },
   },
   kitchen: {
     title: '狼堡厨房',
     build: kitchen,
-    shots: { 厨房: [-20, 79, 143, 0, 42, -13], 锅台: [78, 107, 80, 4, 49, -18] },
+    shots: { 厨房: [-20, 79, 186, 0, 42, -13], 锅台: [78, 107, 80, 4, 49, -18] },
   },
   wolfLab: {
     title: '灰太狼实验室',
     build: wolfLab,
-    shots: { 实验室: front, 实验台: [25, 70, 98, -8, 57, 8], 药架: [-51, 61, 21, -50, 61, -70] },
+    shots: {
+      实验室: [0, 72, 195, 0, 48, -60],
+      实验台: [25, 70, 98, -8, 57, 8],
+      药架: [-51, 61, -38, -50, 61, -134],
+    },
   },
 }
 export function inside(id) {
   const room = rooms[id],
     scene = new T.Scene()
-  const dark = ['hall', 'kitchen', 'wolfLab'].includes(id)
+  const dark = !!castleRooms[id]
   scene.background = new T.Color(dark ? 0x221c36 : 0xffedd8)
   const model = group(scene, 0, 0, 0, 0, 1, room.title)
   const parts = room.build(model) ?? {}
@@ -668,16 +671,18 @@ export function inside(id) {
   batch(model)
   for (const part of Object.values(parts)) model.add(part)
   const key = new T.DirectionalLight(dark ? 0xbccfff : 0xffedcb, dark ? 1.15 : 1.65)
-  key.position.set(-74, 186, 101)
+  key.position.set(-74, id === 'hall' ? 480 : 186, 101)
   key.castShadow = true
   Object.assign(key.shadow.camera, { left: -200, right: 200, top: 200, bottom: -200, near: 2, far: 510 })
+  if (id === 'hall')
+    Object.assign(key.shadow.camera, { left: -430, right: 430, top: 430, bottom: -430, far: 1020 })
   key.shadow.mapSize.set(1024, 1024)
   key.shadow.normalBias = 0.26
   scene.add(
     key,
-    new T.HemisphereLight(dark ? 0xd8d6ff : 0xfffaff, dark ? 0xd4aadf : 0xffe1c6, dark ? 1.5 : 1.83),
+    new T.HemisphereLight(dark ? 0xd8d6ff : 0xfffaff, dark ? 0xd4aadf : 0xffe1c6, dark ? 1.9 : 1.83),
   )
-  return { ...parts, id, model, scene, camera: new T.PerspectiveCamera(50, 1, 0.35, 660), dark }
+  return { ...parts, id, model, scene, camera: new T.PerspectiveCamera(50, 1, 0.35, 1000), dark }
 }
 export function composeRoom(view, aspect) {
   const { camera, shot, yaw, pitch, zoom } = view

@@ -105,8 +105,12 @@ export function createFollowCamera() {
       arm = instant || arm > limit ? limit : damp(arm, limit, 12, dt)
       const target = ground + height * 0.6
       const rise = radius * Math.sin(angle) + (desired - arm) * 0.64
-      const y = clamp(target + rise, ground + height * 0.24, indoors ? 131 : Infinity)
-      camera.position.set(pos.x - arm * Math.sin(pos.heading), y, pos.z + arm * Math.cos(pos.heading))
+      const ceiling = indoors ? (route.shell?.ceiling ?? 139) - 8 : Infinity
+      const x = pos.x - arm * Math.sin(pos.heading),
+        z = pos.z + arm * Math.cos(pos.heading)
+      const floor = route.heightAt?.(x, z) ?? 0
+      const y = clamp(target + rise, ground + height * 0.24 + Math.max(0, floor - ground) * 1.45, ceiling)
+      camera.position.set(x, y, z)
       const pitch = Math.atan2(target - y, arm)
       camera.rotation.set(pitch + 0.14, -pos.heading, 0, 'YXZ')
       camera.fov = clamp(61 / Math.sqrt(camera.aspect), 61, 78)

@@ -500,32 +500,8 @@ button[aria-pressed='true'] {
   cursor: default;
   touch-action: none;
 }
-.walking.touch #places,
-.walking.touch #exit {
-  position: fixed;
-  left: 2.4vw;
-  top: calc(max(22px, env(safe-area-inset-top)) + 120px);
-  bottom: auto;
-  transform: none;
-}
-.walking.touch #locations {
-  left: 0;
-  top: calc(100% + 8px);
-  bottom: auto;
-  transform: none;
-  max-height: calc(100dvh - 210px);
-}
-.walking.touch #jump svg:last-child {
-  transform: rotate(180deg);
-}
-.walking.touch #jump[aria-expanded='true'] svg:last-child {
-  transform: none;
-}
-.walking.touch #walkHelp {
-  bottom: 100px;
-}
 @media (min-width: 801px) and (max-width: 1060px) {
-  .walking:not(.touch) #walkHelp {
+  .walking:not(.touch):not(.mouse-locked) #walkHelp {
     bottom: calc(var(--footer-bottom) + 68px);
   }
 }
@@ -561,30 +537,9 @@ button[aria-pressed='true'] {
     padding: 7px 15px;
     min-height: 40px;
   }
-  #walkHelp,
-  .walking.touch #walkHelp {
+  #walkHelp {
     right: 3vw;
     bottom: calc(var(--footer-bottom) + 65px);
-  }
-  .walking.touch #places,
-  .walking.touch #exit {
-    top: calc(max(13px, env(safe-area-inset-top)) + 102px);
-  }
-  .walking.touch #locations {
-    max-height: calc(100dvh - 180px);
-  }
-  .walking.touch #scenes {
-    margin-left: auto;
-    margin-right: 1vw;
-  }
-  .walking.touch #scenes button {
-    max-width: 24vw;
-  }
-  .walking.touch #stick {
-    width: 26vw;
-    height: 26vw;
-    max-width: 112px;
-    max-height: 112px;
   }
   body:not(.walking):has(#roomTitle:not([hidden])) #roomTitle {
     top: calc(max(13px, env(safe-area-inset-top)) + 154px);
@@ -600,26 +555,8 @@ button[aria-pressed='true'] {
     width: 72px;
     height: 72px;
   }
-  .walking.touch #walkHelp,
   #walkHelp {
     display: none;
-  }
-  .walking.touch #stick {
-    width: 88px;
-    height: 88px;
-    left: 2.4vw;
-    bottom: 16px;
-  }
-  .walking.touch #locations {
-    top: auto;
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    max-height: 73vh;
-    bottom: 5vh;
-  }
-  .walking.touch #scenes {
-    margin: auto;
   }
   body:not(.walking):has(#roomTitle:not([hidden])) #roomTitle {
     top: 70px;
@@ -629,17 +566,6 @@ button[aria-pressed='true'] {
     right: 3vw;
     transform: none;
     bottom: 25px;
-  }
-}
-@media (max-height: 550px) and (pointer: coarse) {
-  .walking.touch #places:has(#locations:not([hidden])) {
-    transform: none;
-  }
-  .walking.touch #locations {
-    left: 50vw;
-  }
-  .walking.touch #roomTitle button {
-    padding: 0 7px;
   }
 }
 #tools #perspective[aria-pressed='true'] {
@@ -694,13 +620,13 @@ button[aria-pressed='true'] {
     padding: 0 6px;
     font-size: clamp(10px, 3vw, 13px);
   }
-  .walking:has(#roomTitle:not([hidden])) #walkHelp {
+  .walking:not(.mouse-locked):has(#roomTitle:not([hidden])) #walkHelp {
     display: none;
   }
 }
 
 @media (max-height: 550px) {
-  .walking:has(#roomTitle:not([hidden])) #action {
+  .walking:not(.touch):has(#roomTitle:not([hidden])) #action {
     bottom: calc(var(--footer-bottom) + 52px);
   }
 }
@@ -710,4 +636,275 @@ button[aria-pressed='true'] {
     bottom: 0;
     transform: none;
   }
+}
+
+/* Keep the playing field clear until Alt releases the cursor. */
+.mouse-locked
+  :is(#tools, #roam, #places, #scenes, #exit, #roomTitle, #findExit, #centerView, #touchMenu, #stick) {
+  visibility: hidden;
+}
+.mouse-locked #walkHelp {
+  display: block;
+  left: 50%;
+  right: auto;
+  bottom: calc(var(--footer-bottom) + 4px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  max-width: 96vw;
+  font-size: clamp(10px, 1.5vw, 13px);
+  background: #102932cf;
+  border: 1px solid #ffffff40;
+}
+.mouse-locked:not(.following) #viewer::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 3px 1px #15293d99;
+  pointer-events: none;
+}
+#floor {
+  position: absolute;
+  left: 2.4vw;
+  top: calc(max(22px, env(safe-area-inset-top)) + 124px);
+  background: #231936de;
+  color: #ffde9d;
+  border: 1px solid #e5c08177;
+  border-radius: 18px;
+  font-size: 14px;
+  padding: 7px 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.mouse-locked #floor {
+  top: calc(max(22px, env(safe-area-inset-top)) + 70px);
+}
+@media (max-width: 800px) {
+  #floor {
+    top: calc(max(13px, env(safe-area-inset-top)) + 104px);
+    font-size: 12px;
+  }
+}
+
+#touchMenu,
+#rotateHint,
+#centerView {
+  display: none;
+}
+.touch.walking {
+  --safe-top: max(12px, env(safe-area-inset-top));
+  --safe-left: max(18px, env(safe-area-inset-left));
+  --safe-right: max(18px, env(safe-area-inset-right));
+  --safe-bottom: max(28px, env(safe-area-inset-bottom));
+}
+.touch.walking header {
+  top: var(--safe-top);
+  left: var(--safe-left);
+  padding: 0;
+}
+.touch.walking .brand {
+  font-size: 19px;
+  gap: 4px;
+  -webkit-text-stroke: 4px white;
+}
+.touch.walking .brand img {
+  width: 38px;
+}
+.touch.walking header #tools,
+.touch.walking footer :is(#scenes, #exit, #roomTitle),
+.touch.walking #viewer > #roam,
+.touch.walking #jump,
+.touch.walking:not(.mouse-locked) #walkHelp {
+  display: none;
+}
+.touch.walking #radar,
+.touch.walking #floor {
+  left: var(--safe-left);
+  top: calc(var(--safe-top) + 50px);
+  right: auto;
+}
+.touch.walking #map {
+  width: clamp(72px, 19vmin, 104px);
+  height: clamp(72px, 19vmin, 104px);
+}
+.touch.walking #touchMenu,
+.touch.walking #centerView,
+.touch.walking #rotateHint {
+  position: absolute;
+  display: flex;
+  right: var(--safe-right);
+  top: var(--safe-top);
+  background: #fffef7ee;
+  color: #165543;
+  width: 46px;
+  height: 46px;
+  box-shadow: 0 3px 14px #0e283435;
+}
+.touch.walking #centerView {
+  right: calc(var(--safe-right) + 8px);
+  top: auto;
+  bottom: calc(var(--safe-bottom) + 4px);
+  color: white;
+  background: #152d4270;
+  border: 2px solid #fffc;
+  width: 52px;
+  height: 52px;
+}
+.touch.walking #findExit {
+  right: var(--safe-right);
+  top: calc(var(--safe-top) + 56px);
+  min-height: 43px;
+}
+.touch.walking #action {
+  bottom: calc(var(--safe-bottom) + 70px);
+  right: var(--safe-right);
+  left: auto;
+  transform: none;
+  min-height: 50px;
+  font-size: 15px;
+  padding: 10px 17px;
+  box-shadow:
+    0 0 0 4px #fff5,
+    0 5px 14px #152d4240;
+}
+.touch.walking #rotateHint {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--safe-top) + 9px);
+  width: max-content;
+  height: 38px;
+  padding: 0 13px;
+  background: #143432ce;
+  color: white;
+  font-size: 13px;
+}
+@media (orientation: portrait) {
+  .touch.walking #rotateHint {
+    top: auto;
+    bottom: calc(var(--safe-bottom) + 146px);
+  }
+}
+@media (orientation: landscape) {
+  .touch.walking #rotateHint {
+    display: none;
+  }
+}
+.touch.walking #stick {
+  width: clamp(102px, 27vmin, 136px);
+  height: clamp(102px, 27vmin, 136px);
+  left: calc(var(--safe-left) + 16px);
+  bottom: var(--safe-bottom);
+  background: radial-gradient(circle, #ffffff22, #14283957);
+  border: 2px solid #ffffffc9;
+}
+.touch.walking #stick.floating {
+  bottom: auto;
+}
+.touch.walking #stick i {
+  width: 42%;
+  height: 42%;
+}
+.touch.walking #stick.sprint {
+  border-color: #ffe194;
+  background: #185f517a;
+}
+.touch.walking #stick::before {
+  content: '⌃';
+  position: absolute;
+  top: 2%;
+  color: white;
+  font-size: 18px;
+}
+.touch.walking #stick.sprint::before {
+  content: '奔跑';
+  top: -25px;
+  font-size: 13px;
+  text-shadow: 0 1px 3px black;
+}
+.touch.walking #locations:not([hidden]) {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  max-height: 78dvh;
+  box-shadow:
+    0 4px 28px #0f23325e,
+    0 0 0 100vmax #0a14234d;
+}
+.touch.walking #places {
+  position: static;
+  transform: none;
+}
+#touchPanel {
+  border: 0;
+  border-radius: 25px;
+  padding: 18px;
+  width: min(384px, 92vw);
+  max-height: 88dvh;
+  background: #fbfaf5;
+  color: #164936;
+  box-shadow: 0 18px 65px #0d182740;
+}
+#touchPanel[open] {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+#touchPanel::backdrop {
+  background: #0c162766;
+  backdrop-filter: blur(4px);
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 19px;
+}
+#touchPanel .panelHead button {
+  font-size: 24px;
+  width: 44px;
+  height: 44px;
+}
+#touchPanel :is(.panelHead, #scenes, #tools, #roomTitle) {
+  grid-column: 1/-1;
+  justify-content: space-between;
+}
+#touchPanel :is(#scenes, #roomTitle, #roam, #exit, #touchPlaces) {
+  position: static;
+  transform: none;
+  box-shadow: none;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  border-radius: 16px;
+  background: #e8efe6;
+  min-height: 46px;
+  padding: 4px;
+  font-size: 14px;
+}
+#touchPanel :is(#scenes, #roomTitle) {
+  order: 1;
+}
+#touchPanel :is(#scenes, #roomTitle) button {
+  flex: 1;
+  max-width: none;
+  height: 40px;
+  font-size: 14px;
+  padding: 0 5px;
+}
+#touchPanel #tools {
+  order: 2;
+  justify-content: space-evenly;
+}
+#touchPanel #tools button {
+  height: 46px;
+  width: 46px;
 }

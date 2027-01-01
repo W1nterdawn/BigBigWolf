@@ -1,3 +1,5 @@
+import { enableTouch } from './touch.js'
+import { castleRooms, passages as hallDoors } from './castle-plan.js'
 import * as T from 'three'
 import { world, compose } from './world.js'
 import { rooms, inside, composeRoom } from './interiors.js'
@@ -18,7 +20,6 @@ const hero = wolf()
 const guide = hero.clone()
 shade(guide, 0, 0, 0, 49, 23)
 const interiors = new Map()
-const castleRooms = ['hall', 'kitchen', 'wolfLab']
 let castle,
   exterior = village,
   view = village,
@@ -43,15 +44,11 @@ function camera() {
   else if (outside()) compose(view, aspect)
   else composeRoom(view, aspect)
 }
-// The side arches are shortcuts in the viewer, not a claim about the floor plan.
-const passages = [
-  ['kitchen', -109, '厨房'],
-  ['wolfLab', 109, '实验室'],
-].map(([id, x, label]) => {
+const passages = hallDoors.map(({ room: id, x, y = 0, z, label }) => {
   const link = button($('viewer'), label + ' ↗', () => enter(id))
   link.className = 'passage'
   link.hidden = true
-  return { id, link, center: new T.Vector3(x, 39, 0) }
+  return { id, link, center: new T.Vector3(x, y + 39, z) }
 })
 function positionPassages() {
   for (const { link, center } of passages) {
@@ -93,6 +90,7 @@ function resize() {
 function menu(open) {
   if (open) walk.halt()
   locations.hidden = !open
+  walk.mouse.setMenu(open)
   $('jump').setAttribute('aria-expanded', String(open))
   $('enter').hidden = walk.active || open || !outside() || !entry()
 }
@@ -161,8 +159,8 @@ function enter(id) {
   document.body.classList.toggle('night', view.dark)
   $('roomTitle').replaceChildren()
   if (exterior === castle) {
-    for (const next of castleRooms) {
-      const b = button($('roomTitle'), rooms[next].title, () => enter(next))
+    for (const next of Object.keys(castleRooms)) {
+      const b = button($('roomTitle'), castleRooms[next].title.split(' · ')[1], () => enter(next))
       b.setAttribute('aria-pressed', String(next === id))
     }
   } else {
@@ -206,7 +204,9 @@ document.addEventListener('pointerdown', (e) => {
   if (!locations.hidden && !$('places').contains(e.target) && !$('radar').contains(e.target)) menu(false)
 })
 document.addEventListener('keydown', (e) => {
+  if ($('touchPanel').open) return
   if (e.key === 'Escape') {
+    if (walk.mouse.locked) return walk.mouse.pause()
     if (!locations.hidden) {
       menu(false)
       $('jump').focus()
@@ -250,7 +250,7 @@ canvas.onlostpointercapture = (e) => {
   walk.up(e)
   pointers.delete(e.pointerId)
 }
-canvas.onpointerleave = () => walk.leave()
+canvas.onpointerleave = walk.mouse.leave
 canvas.onpointermove = (e) => {
   if (walk.active) return walk.look(e)
   const last = pointers.get(e.pointerId)
@@ -343,5 +343,6 @@ window.addEventListener('resize', resize)
 walk.active = true
 walk.setModel(hero, hero.animations)
 enableLocalModels(canvas, walk)
+if (walk.touch) enableTouch(walk, menu)
 resize()
 focus(null)

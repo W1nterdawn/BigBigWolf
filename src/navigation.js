@@ -1,3 +1,4 @@
+import { castleRooms, stairs, hallHeight, passages } from './castle-plan.js'
 // Widths, depths and doorway points are in each building's local coordinates.
 export const entrances = {
   大肥羊学校: ['school', 0, 88, 18],
@@ -58,9 +59,13 @@ const furniture = {
     [37, -66, 100, 38],
   ],
   hall: [
-    [0, -69, 84, 34],
-    [-49, -54, 11, 11],
-    [49, -54, 11, 11],
+    [0, -199, 86, 46],
+    [-49, -181, 11, 11],
+    [49, -181, 11, 11],
+  ],
+  bedroom: [
+    [-48, -59, 139, 105],
+    [109, -121, 63, 36],
   ],
   kitchen: [
     [81, -16, 34, 34],
@@ -68,7 +73,7 @@ const furniture = {
   ],
   wolfLab: [
     [27, 9, 156, 52],
-    [-44, -72, 138, 32],
+    [-44, -134, 138, 32],
   ],
 }
 const { sin, cos, hypot } = Math
@@ -98,27 +103,54 @@ export function layout(view) {
     if (id === 'school')
       for (const x of [-64, 0, 64]) for (const z of [-30, 22, 74]) boxes.push(rect(x, z + 6, 41, 39))
     if (id === 'kitchen') circles.push([0, -24, 59])
-    if (id === 'hall')
-      doors.push(
-        { x: -110, z: 0, yaw: Math.PI / 2, room: 'kitchen', label: '狼堡厨房', range: 51 },
-        { x: 110, z: 0, yaw: -Math.PI / 2, room: 'wolfLab', label: '灰太狼实验室', range: 51 },
-      )
-    const toHall = id === 'kitchen' || id === 'wolfLab'
+    const shell = castleRooms[id]
+    if (id === 'hall') {
+      const { center, width, top, foot } = stairs
+      // Solid balustrades: the only route onto the gallery is up either flight.
+      for (const d of [-1, 1]) {
+        for (const x of [center - width / 2, center + width / 2])
+          boxes.push(rect(d * x, (top + foot) / 2, 4, foot - top))
+        const outer = center + width / 2
+        boxes.push(rect((d * (outer + shell.half)) / 2, top, shell.half - outer, 5))
+      }
+      boxes.push(rect(0, top, 2 * center - width, 5))
+      for (const door of passages) {
+        doors.push({ ...door, range: door.y ? 77 : 53 })
+        starts[door.room] = spawn(
+          door.x + 44 * sin(door.yaw),
+          door.z + (door.y ? 72 : 44) * cos(door.yaw),
+          Math.PI - door.yaw,
+          -0.08,
+        )
+      }
+    }
+    const toHall = shell && id !== 'hall'
     doors.push({
       ...(id === 'school'
         ? { x: -118, z: 113, yaw: Math.PI / 2 }
         : id === 'happy'
           ? { x: 14, z: -98, yaw: 0 }
-          : { x: 0, z: 154, yaw: Math.PI }),
+          : { x: 0, z: shell?.front ?? 154, yaw: Math.PI }),
       room: toHall ? 'hall' : 'exit',
-      label: toHall ? '返回大厅' : '返回室外',
+      label: id === 'bedroom' ? '返回二层' : toHall ? '返回大厅' : '返回室外',
       range: 49,
       back: true,
     })
-    if (id === 'hall') {
-      starts.kitchen = spawn(-70, 0, Math.PI / 2, -0.08)
-      starts.wolfLab = spawn(70, 0, -Math.PI / 2, -0.08)
-    }
+    if (shell)
+      return {
+        boxes,
+        circles,
+        doors,
+        starts,
+        shell,
+        heightAt: id === 'hall' ? hallHeight : undefined,
+        rearLimit: shell.front - 10,
+        bounds: [-shell.half + 24, shell.half - 24, shell.back + 24, shell.front - 15],
+        radius: 5,
+        eye: 27,
+        speed: 78,
+        start: spawn(0, shell.front - 86, 0, id === 'hall' ? 0.2 : 0.015),
+      }
     return {
       boxes,
       circles,
@@ -270,11 +302,13 @@ export function nearby(map, p) {
 export function boomLimit(map, p, length, indoor) {
   const dx = -sin(p.heading),
     dz = cos(p.heading)
-  const pad = indoor ? 6 : 2
+  const pad = map.shell ? 21 : indoor ? 6 : 2
   let limit = length
   if (indoor) {
-    if (dx !== 0) limit = Math.min(limit, ((dx > 0 ? 119 - pad : pad - 119) - p.x) / dx)
-    if (dz !== 0) limit = Math.min(limit, ((dz > 0 ? map.rearLimit : pad - 100) - p.z) / dz)
+    const side = (map.shell?.half ?? 119) - pad
+    if (dx !== 0) limit = Math.min(limit, ((dx > 0 ? side : -side) - p.x) / dx)
+    if (dz !== 0)
+      limit = Math.min(limit, ((dz > 0 ? map.rearLimit : pad + (map.shell?.back ?? -100)) - p.z) / dz)
   } else {
     if (map.castle && dz < 0) limit = Math.min(limit, (60 - p.z) / dz)
     for (const box of map.boxes) {
@@ -300,6 +334,13 @@ export function boomLimit(map, p, length, indoor) {
     if (t <= 0) continue
     const d = (r + (indoor ? 2 : pad)) ** 2 - (u * dz - v * dx) ** 2
     if (d >= 0) limit = Math.min(limit, t - Math.sqrt(d))
+  }
+  if (map.heightAt) {
+    // Shorten before the solid side of a flight or the gallery wall.
+    const floor = map.heightAt(p.x, p.z)
+    for (let d = 3; d <= limit; d += 3) {
+      if (map.heightAt(p.x + d * dx, p.z + d * dz) > floor + 10 + 0.7 * d) return d - 3
+    }
   }
   return Math.max(0, limit)
 }

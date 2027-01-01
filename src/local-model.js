@@ -70,7 +70,7 @@ export function enableLocalModels(stage, walk) {
     chooser.value = ''
   }
   function choose() {
-    walk.halt()
+    walk.mouse.pause()
     chooser.click()
   }
   window.addEventListener('keydown', (e) => {
