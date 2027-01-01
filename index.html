@@ -30,7 +30,17 @@
           </button>
         </div>
       </header>
+      <button id="enter" hidden>
+        <svg viewBox="0 0 24 24"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" /></svg>
+        <span></span>
+      </button>
       <footer>
+        <button id="exit" hidden>
+          <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+          <span>返回室外</span>
+        </button>
+        <nav id="shots" aria-label="室内视角" hidden></nav>
+        <div id="roomTitle" hidden></div>
         <div id="places">
           <button id="jump" aria-expanded="false" aria-controls="locations">
             <svg viewBox="0 0 24 24">
@@ -42,7 +52,7 @@
           </button>
           <div id="locations" hidden></div>
         </div>
-        <nav aria-label="场景">
+        <nav id="scenes" aria-label="场景">
           <button data-view="village">
             <svg viewBox="0 0 24 24">
               <path

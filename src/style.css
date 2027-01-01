@@ -212,3 +212,175 @@ button[aria-pressed='true'] {
     bottom: max(13px, env(safe-area-inset-bottom));
   }
 }
+#enter,
+#exit,
+#roomTitle {
+  background: #fffffff5;
+  box-shadow: 0 4px 20px #11244724;
+  border: 1px solid #fff;
+  border-radius: 32px;
+  padding: 0 18px;
+  height: 46px;
+}
+#enter {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(max(25px, env(safe-area-inset-bottom)) + 74px);
+  color: white;
+  background: #18674c;
+  border: 2px solid #fffe;
+}
+#enter:hover {
+  background: #114831;
+}
+.night #enter {
+  background: #514881;
+}
+#exit {
+  position: absolute;
+  left: 2.4vw;
+}
+#exit:hover,
+#roomTitle button:not([aria-pressed='true']):hover {
+  background: #f6ffe9;
+}
+#roomTitle {
+  display: flex;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  top: max(28px, env(safe-area-inset-top));
+  gap: 3px;
+  padding: 5px 7px;
+  white-space: nowrap;
+  font-weight: 750;
+}
+#roomTitle button {
+  height: 100%;
+  font-size: 14px;
+  padding: 0 14px;
+}
+#roomTitle span {
+  padding: 0 14px;
+}
+#shots button {
+  width: auto;
+  min-width: 76px;
+  padding: 0 16px;
+}
+#locations button {
+  gap: 5px;
+}
+#locations .door {
+  color: #447563;
+  font-size: 13px;
+}
+#locations [aria-pressed='true'] .door {
+  color: white;
+}
+@media (max-width: 900px) {
+  #roomTitle {
+    top: calc(max(15px, env(safe-area-inset-top)) + 68px);
+    height: 40px;
+  }
+  #roomTitle button {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+  #exit {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 68px;
+    height: 40px;
+    white-space: nowrap;
+  }
+  #shots button {
+    min-width: 65px;
+    padding: 0 11px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  #enter {
+    bottom: calc(max(13px, env(safe-area-inset-bottom)) + 116px);
+    height: 41px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .night #enter {
+    bottom: calc(max(13px, env(safe-area-inset-bottom)) + 68px);
+  }
+  #roomTitle {
+    top: calc(max(13px, env(safe-area-inset-top)) + 52px);
+  }
+}
+@media (max-height: 510px) {
+  #roomTitle {
+    top: 12px;
+  }
+  #exit {
+    left: 2vw;
+    bottom: 0;
+    transform: none;
+  }
+  #places {
+    left: 2vw;
+    bottom: 0;
+    transform: none;
+  }
+  #enter {
+    left: auto;
+    right: 2vw;
+    bottom: 16px;
+    transform: none;
+  }
+  .night #enter {
+    bottom: 16px;
+  }
+  .help {
+    display: none;
+  }
+}
+@media (min-width: 801px) and (min-height: 511px) {
+  #enter {
+    left: 2.4vw;
+    transform: none;
+  }
+  .night #enter {
+    bottom: calc(max(25px, env(safe-area-inset-bottom)) + 7px);
+  }
+}
+@media (max-width: 800px) and (min-height: 511px) {
+  body:has(#enter:not([hidden])) #places {
+    left: calc(50% - 4px);
+    transform: translateX(-100%);
+  }
+  body:not(.night) #enter {
+    bottom: calc(max(13px, env(safe-area-inset-bottom)) + 68px);
+    left: calc(50% + 4px);
+    transform: none;
+    height: 38px;
+  }
+  #enter,
+  #jump {
+    padding: 0 11px;
+    gap: 4px;
+  }
+}
+.passage {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+  padding: 8px 12px;
+  white-space: nowrap;
+  color: white;
+  border: 1px solid #fff8;
+  background: #413e72e8;
+  box-shadow: 0 3px 13px #1f132e70;
+}
+.passage:hover {
+  color: #332c62;
+  background: white;
+}

@@ -19,7 +19,7 @@ import {
   paint,
 } from './kit.js'
 import { village } from './village.js'
-import { happy, beauty, lazy, strong, elder, school, laboratory } from './buildings.js'
+import { happy, beauty, lazy, strong, elder, school } from './buildings.js'
 
 // The panorama establishes the school, water tower and field. Individual
 // exterior stills have no common scale. These are presentation coordinates.
@@ -305,10 +305,6 @@ export function town(scene) {
     build(root)
     add(name, root, width, y, yaw + angle, build === school ? 0.145 : 0.26, build === school ? 56 : 0)
   }
-  const lab = group(model, 0, 0, 0, 0, 1, '慢羊羊实验室')
-  laboratory(lab)
-  lab.visible = false
-  add(lab.name, lab, 230, 47, -0.1, 0.17)
   places.push({
     name: '足球场',
     root: park,
@@ -322,5 +318,5 @@ export function town(scene) {
   const water = group(model, -275, 0, -253, 0, 1, '水塔')
   tower(water)
   add(water.name, water, 188, 57, 0.08, 0.38)
-  return { model, places, lab }
+  return { model, places }
 }

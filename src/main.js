@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { world, compose } from './world.js'
+import { rooms, inside, composeRoom } from './interiors.js'
+import { wolf } from './wolf.js'
+
 const $ = (id) => document.getElementById(id)
 const canvas = $('stage'),
   renderer = new T.WebGLRenderer({ canvas, antialias: true })
@@ -7,16 +10,68 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const village = world(false)
-let castle
-let view = village,
-  mode = 'village',
+const guide = wolf(village.scene)
+const interiors = new Map()
+const castleRooms = ['hall', 'kitchen', 'wolfLab']
+// Local door centres, followed by the offset for the guide standing at the threshold.
+const entrances = {
+  大肥羊学校: ['school', 0, 88, 18],
+  喜羊羊家: ['happy', 0, 62, -18],
+  美羊羊家: ['beauty', -9, 38, -17],
+  懒羊羊家: ['lazy', -34, 31, 16],
+  狼堡: ['hall', 0, 54, 42],
+}
+let castle,
+  exterior = village,
+  view = village,
   frame = 0
 const clamp = T.MathUtils.clamp
+const outside = () => view === exterior
+const entry = () => entrances[exterior === village ? village.place?.name : '狼堡']
+const locations = $('locations')
+const help = document.querySelector('.help')
+function camera() {
+  const aspect = innerWidth / innerHeight
+  if (outside()) compose(view, aspect)
+  else composeRoom(view, aspect)
+}
+// The side arches are shortcuts in the viewer, not a claim about the floor plan.
+const passages = [
+  ['kitchen', -109, '厨房'],
+  ['wolfLab', 109, '实验室'],
+].map(([id, x, label]) => {
+  const link = button($('viewer'), label + ' ↗', () => enter(id))
+  link.className = 'passage'
+  link.hidden = true
+  return { id, link, center: new T.Vector3(x, 39, 0) }
+})
+function positionPassages() {
+  for (const { link, center } of passages) {
+    link.hidden = true
+    if (view.id !== 'hall' || view.shot !== 0) continue
+    const projected = center.clone().project(view.camera)
+    const x = ((projected.x + 1) * innerWidth) / 2,
+      y = ((1 - projected.y) * innerHeight) / 2
+    if (
+      projected.z > 1 ||
+      projected.z < 0 ||
+      x < 42 ||
+      x > innerWidth - 42 ||
+      y < 94 ||
+      y > innerHeight - 106
+    )
+      continue
+    link.style.left = x + 'px'
+    link.style.top = y + 'px'
+    link.hidden = false
+  }
+}
 function draw() {
   frame = 0
-  compose(view, innerWidth / innerHeight)
+  camera()
   renderer.shadowMap.needsUpdate = !view.ready
   renderer.render(view.scene, view.camera)
+  positionPassages()
   view.ready = true
 }
 function update() {
@@ -27,59 +82,140 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight)
   update()
 }
-const locations = $('locations')
 function menu(open) {
   locations.hidden = !open
   $('jump').setAttribute('aria-expanded', String(open))
+  $('enter').hidden = open || !outside() || !entry()
 }
-function focus(place) {
-  const indoor = place?.root === village.lab
-  if (village.lab.visible !== indoor) {
-    village.lab.visible = indoor
-    for (const child of village.model.children) if (child !== village.lab) child.visible = !indoor
-    village.ready = false
-  }
-  Object.assign(village, { place, yaw: place?.angle ?? -0.09, pitch: place?.pitch ?? 0.51, zoom: 1 })
-  $('jump').querySelector('span').textContent = place?.name ?? '羊村全景'
-  for (const b of locations.children)
-    b.setAttribute('aria-pressed', String(b.textContent === $('jump').querySelector('span').textContent))
+function placeGuide() {
+  const door = entry()
+  guide.visible = !!door || !village.place
+  exterior.ready = false
+  if (!guide.visible) return
+  exterior.scene.add(guide)
+  const tower = exterior === castle
+  const anchor = tower ? castle.model : village.place?.root
+  if (door) {
+    const [, x, z, dx] = door
+    guide.position.copy(anchor.localToWorld(new T.Vector3(x + dx, 0.45, z + (tower ? 14 : 8))))
+  } else guide.position.set(-17, 0.5, 246)
+  guide.rotation.y = exterior.yaw
+  guide.scale.setScalar(tower ? 0.49 : door ? 0.14 : 0.22)
+}
+function showExterior() {
+  view = exterior
+  $('scenes').hidden = false
+  $('places').hidden = view !== village
+  for (const id of ['shots', 'exit', 'roomTitle']) $(id).hidden = true
+  document.body.classList.toggle('night', view === castle)
+  for (const b of document.querySelectorAll('[data-view]'))
+    b.setAttribute('aria-pressed', String((b.dataset.view === 'village') === (view === village)))
+  const title = village.place?.name ?? '羊村全景'
+  $('jump').querySelector('span').textContent = title
+  for (const b of locations.children) b.setAttribute('aria-pressed', String(b.dataset.name === title))
+  if (entry()) $('enter').querySelector('span').textContent = '进入' + (view === castle ? '狼堡' : title)
+  help.textContent = entry()
+    ? '点门或灰太狼进入'
+    : !village.place
+      ? '点击建筑查看近景'
+      : '拖动旋转 · 滚轮缩放'
   menu(false)
+  placeGuide()
   update()
 }
-for (const place of [null, ...village.places]) {
+function focus(place) {
+  Object.assign(village, { place, yaw: place?.angle ?? -0.09, pitch: place?.pitch ?? 0.51, zoom: 1 })
+  showExterior()
+}
+function shot(index) {
+  Object.assign(view, { shot: index, yaw: 0, pitch: 0, zoom: 1 })
+  Array.from($('shots').children).forEach((button, i) =>
+    button.setAttribute('aria-pressed', String(i === index)),
+  )
+  update()
+}
+function button(parent, label, action) {
   const b = document.createElement('button')
-  b.textContent = place?.name ?? '羊村全景'
-  b.onclick = () => {
-    focus(place)
-    $('jump').focus()
+  b.textContent = label
+  b.onclick = action
+  parent.append(b)
+  return b
+}
+function enter(id) {
+  if (!interiors.has(id)) interiors.set(id, inside(id))
+  view = interiors.get(id)
+  menu(false)
+  $('scenes').hidden = $('places').hidden = true
+  $('roomTitle').hidden = $('exit').hidden = $('shots').hidden = false
+  document.body.classList.toggle('night', view.dark)
+  $('roomTitle').replaceChildren()
+  if (exterior === castle) {
+    for (const next of castleRooms) {
+      const b = button($('roomTitle'), rooms[next].title, () => enter(next))
+      b.setAttribute('aria-pressed', String(next === id))
+    }
+  } else {
+    const label = document.createElement('span')
+    label.textContent = rooms[id].title
+    $('roomTitle').append(label)
   }
-  locations.append(b)
+  $('shots').replaceChildren()
+  Object.keys(rooms[id].shots).forEach((label, i) => button($('shots'), label, () => shot(i)))
+  help.textContent = '拖动环视 · 滚轮缩放'
+  shot(0)
+}
+$('exit').onclick = showExterior
+$('enter').onclick = () => enter(entry()[0])
+for (const place of [null, ...village.places, { name: rooms.lab.title, room: 'lab' }]) {
+  const name = place?.name ?? '羊村全景'
+  const b = button(locations, name, () => {
+    if (place?.room) enter(place.room)
+    else {
+      focus(place)
+      $('jump').focus()
+    }
+  })
+  b.dataset.name = name
+  if (entrances[name] || place?.room) {
+    const mark = document.createElement('span')
+    mark.className = 'door'
+    mark.textContent = '↗'
+    mark.setAttribute('aria-hidden', 'true')
+    b.append(mark)
+    b.title = place?.room ? '进入实验室' : '可进入室内'
+  }
 }
 $('jump').onclick = () => menu(locations.hidden)
 document.addEventListener('pointerdown', (e) => {
-  if (!$('places').contains(e.target)) menu(false)
+  if (!locations.hidden && !$('places').contains(e.target)) menu(false)
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !locations.hidden) {
-    menu(false)
-    $('jump').focus()
+  if (e.key === 'Escape') {
+    if (!locations.hidden) {
+      menu(false)
+      $('jump').focus()
+    } else if (!outside()) showExterior()
+    else if (view === village && village.place) focus(null)
+  } else if (!outside() && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    const count = $('shots').children.length
+    shot((view.shot + (e.key === 'ArrowRight' ? 1 : -1) + count) % count)
   }
 })
-function switchTo(name) {
-  mode = name
-  view = name === 'castle' ? (castle ??= world(true)) : village
-  for (const b of document.querySelectorAll('[data-view]'))
-    b.setAttribute('aria-pressed', String(b.dataset.view === mode))
-  $('places').hidden = view !== village
-  document.body.classList.toggle('night', mode === 'castle')
-  if (view === village) focus(null)
-  menu(false)
-  update()
-}
+for (const b of document.querySelectorAll('[data-view]'))
+  b.onclick = () => {
+    if (b.dataset.view === 'village') {
+      exterior = village
+      focus(null)
+    } else {
+      exterior = castle ??= world(true)
+      showExterior()
+    }
+  }
+
 const pointers = new Map()
 let distance, start
 function zoom(f) {
-  view.zoom = clamp(view.zoom * f, 0.82, 5)
+  view.zoom = clamp(view.zoom * f, 0.82, outside() ? 5 : 2.8)
   update()
 }
 function pinch() {
@@ -104,32 +240,51 @@ canvas.onpointermove = (e) => {
     return
   }
   if (start && Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) > 5) start = null
-  view.yaw -= (e.clientX - last.clientX) * 0.004
-  const outdoor = view === village && !view.lab.visible
-  if (!outdoor) view.yaw = clamp(view.yaw, -0.59, 0.59)
-  view.pitch = clamp(
-    view.pitch + (e.clientY - last.clientY) * 0.004,
-    outdoor ? 0.08 : -0.055,
-    outdoor ? 1.46 : 0.46,
-  )
+  const dx = (e.clientX - last.clientX) * 0.004,
+    dy = (e.clientY - last.clientY) * 0.004
+  if (!outside()) {
+    view.yaw = clamp(view.yaw + dx, -0.85, 0.85)
+    view.pitch = clamp(view.pitch + dy, -0.56, 0.39)
+  } else {
+    view.yaw -= dx
+    if (view === castle) view.yaw = clamp(view.yaw, -0.59, 0.59)
+    view.pitch = clamp(view.pitch + dy, view === village ? 0.08 : -0.055, view === village ? 1.46 : 0.46)
+  }
   update()
 }
 canvas.onpointerup = (e) => {
-  if (!start || view !== village || view.place) return
-  compose(view, innerWidth / innerHeight)
+  if (!start || (!outside() && view.id !== 'hall')) return
+  camera()
   view.camera.updateMatrixWorld()
+  view.scene.updateMatrixWorld()
   const ray = new T.Raycaster()
   ray.setFromCamera(
     new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
     view.camera,
   )
+  const hit = (root) => ray.intersectObject(root).find((h) => !h.object.material.transparent)
+  if (view.id === 'hall') {
+    const object = hit(view.model)?.object
+    if (object?.userData.passage) enter(object.userData.passage)
+    return
+  }
+  if (guide.visible && hit(guide)) {
+    if (entry()) enter(entry()[0])
+    else menu(true)
+    return
+  }
+  if (entry() && hit(view === castle ? castle.model : village.place.root)) {
+    enter(entry()[0])
+    return
+  }
+  if (view !== village || village.place) return
   let nearest = Infinity,
     target
   for (const place of village.places) {
-    if (place.area || !place.root.visible) continue
-    const hit = ray.intersectObject(place.root).find((h) => !h.object.material.transparent)
-    if (hit && hit.distance < nearest) {
-      nearest = hit.distance
+    if (place.area) continue
+    const item = hit(place.root)
+    if (item && item.distance < nearest) {
+      nearest = item.distance
       target = place
     }
   }
@@ -140,7 +295,8 @@ canvas.onwheel = (e) => {
   zoom(Math.exp(-e.deltaY * 0.001))
 }
 $('reset').onclick = () => {
-  if (view === village) focus(null)
+  if (!outside()) shot(0)
+  else if (view === village) focus(null)
   else Object.assign(view, { yaw: 0.19, pitch: 0.045, zoom: 1 })
   update()
 }
@@ -151,15 +307,17 @@ $('capture').onclick = () => {
   draw()
   const link = document.createElement('a')
   link.href = canvas.toDataURL('image/png')
-  link.download = (view.place?.name ?? mode) + '.png'
+  link.download = (view.place?.name ?? view.model.name) + '.png'
   link.click()
 }
 $('download').onclick = async () => {
-  const button = $('download')
+  const button = $('download'),
+    model = view.model,
+    id = view.id ?? (view === village ? 'village' : 'castle')
   button.disabled = true
   try {
     const { saveModel } = await import('./export.js')
-    await saveModel(view.lab?.visible ? view.lab : view.model, view.lab?.visible ? 'laboratory' : mode)
+    await saveModel(model, id === 'lab' ? 'laboratory' : id)
   } catch (error) {
     console.error(error)
     alert('下载失败，请重试')
@@ -167,7 +325,6 @@ $('download').onclick = async () => {
     button.disabled = false
   }
 }
-document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => switchTo(b.dataset.view)))
 window.addEventListener('resize', resize)
 resize()
-switchTo('village')
+focus(null)
