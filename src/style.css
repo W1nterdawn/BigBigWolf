@@ -168,7 +168,7 @@ button[aria-pressed='true'] {
   left: 0;
   bottom: calc(100% + 10px);
   width: 318px;
-  max-height: 60vh;
+  max-height: calc(100dvh - 136px);
   overflow: auto;
   border-radius: 23px;
   padding: 10px;
@@ -1134,9 +1134,9 @@ body.touch {
 }
 
 #locations:not([hidden]) {
-  width: min(466px, 94vw);
-  grid-template-columns: 128px repeat(2, 1fr);
-  grid-template-rows: repeat(6, minmax(41px, 1fr));
+  width: min(622px, 94vw);
+  grid-template-columns: minmax(0, 1.95fr) repeat(2, 1fr);
+  grid-template-rows: repeat(8, 41px);
   background: #fffef9;
   gap: 3px 6px;
 }
@@ -1158,16 +1158,40 @@ body.touch {
 }
 @media (max-width: 500px) {
   body:not(.rotated) #locations:not([hidden]) {
-    grid-template-columns: 45% 1fr;
-    grid-template-rows: repeat(12, 39px);
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: min(300px, 32dvh) repeat(8, 41px);
     width: min(342px, 94vw);
+  }
+  body:not(.rotated) #atlas {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    width: auto;
+    max-width: 100%;
+    justify-self: center;
   }
 }
 .rotated #locations:not([hidden]) {
-  width: min(466px, 94dvh);
+  width: min(622px, 94dvh);
 }
 @media (max-height: 510px) {
   .touch.walking #locations:not([hidden]) {
-    max-height: 90dvh;
+    max-height: 96dvh;
   }
+}
+
+@media (max-height: 415px) and (min-width: 501px) {
+  .touch.walking #locations:not([hidden]) {
+    grid-template-rows: repeat(8, minmax(36px, calc((96dvh - 46px) / 8)));
+    grid-template-columns: minmax(0, 1.8fr) repeat(2, 1fr);
+  }
+  .touch.walking #locations button {
+    height: 100%;
+  }
+}
+.rotated.touch.walking #locations:not([hidden]) {
+  grid-template-rows: repeat(8, minmax(36px, calc((96vw - 46px) / 8)));
+  max-height: 96vw;
+}
+.rotated.touch.walking #locations button {
+  height: 100%;
 }

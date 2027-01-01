@@ -220,14 +220,16 @@ for (const place of [null, ...village.places, { name: rooms.lab.title, room: 'la
   }
 }
 $('jump').onclick = () => menu(locations.hidden)
-const routeStart = button(locations, '通往狼堡', () => {
-  exterior = village
-  village.place = null
-  if (!walk.active) walk.active = true
-  showExterior(true, '通往狼堡')
-  resize()
-})
-routeStart.dataset.name = '通往狼堡'
+for (const name of ['通往狼堡', '河谷吊桥', '林间瀑布', '东岸河湾', '森林空地']) {
+  const routeStart = button(locations, name, () => {
+    exterior = village
+    village.place = null
+    if (!walk.active) walk.active = true
+    showExterior(true, name)
+    resize()
+  })
+  routeStart.dataset.name = name
+}
 document.addEventListener('pointerdown', (e) => {
   if (!locations.hidden && !$('places').contains(e.target) && !$('radar').contains(e.target)) menu(false)
 })

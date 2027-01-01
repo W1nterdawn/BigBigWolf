@@ -19,7 +19,7 @@ import {
   paint,
 } from './kit.js'
 import { village, gateLeaves } from './village.js'
-import { dusk } from './route.js'
+import { dusk, riverAt, bankStep } from './route.js'
 import { happy, beauty, lazy, strong, elder, school } from './buildings.js'
 
 // The panorama establishes the school, water tower and field. Individual
@@ -35,7 +35,7 @@ const buildings = [
 const sides = [-1, 1]
 const white = 0xfffbea,
   bark = 0x805333
-function road(p, w, coords) {
+export function road(p, w, coords, color = 0xfbd183, y = 0.12) {
   const path = new T.CatmullRomCurve3(coords.map(([x, z]) => new V(x, 0, z)))
   p.userData.paths.push({ width: w, points: path.getPoints(64) })
   const pts = [],
@@ -51,7 +51,7 @@ function road(p, w, coords) {
   geo.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  mesh(p, geo, 0xfbd183, 0, 0.12, 0).castShadow = false
+  mesh(p, geo, color, 0, y, 0).castShadow = false
 }
 function tree(p, x, z, h, pine) {
   p.userData.trunks.push([x, z, ((pine ? 13 : 4) * h) / 50])
@@ -118,24 +118,33 @@ function terrain(p) {
   )
   texture.wrapS = texture.wrapT = T.RepeatWrapping
   texture.repeat.set(8, 8)
-  const ground = new T.PlaneGeometry(4000, 4000, 1, 96)
-  const colors = [],
-    night = new T.Color(0x655583)
-  for (let i = 0; i < ground.attributes.position.count; i++) {
-    const mix = dusk(-ground.attributes.position.getY(i))
-    colors.push(...new T.Color(0xffffff).lerp(night, mix).toArray())
+  // Terminate each grass sheet at the same sampled lip as the cliff mesh.
+  const surface = new T.MeshStandardMaterial({ map: texture, vertexColors: true })
+  for (const north of [true, false]) {
+    const ground = new T.PlaneGeometry(4000, 1, 4000 / bankStep, north ? 12 : 32)
+    const { position, uv } = ground.attributes
+    const colors = [],
+      night = new T.Color(0x655583)
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i),
+        { near, far } = riverAt(x)
+      const z = T.MathUtils.lerp(north ? -2000 : far, north ? near : 2000, 1 - uv.getY(i))
+      position.setY(i, -z)
+      uv.setY(i, 0.5 - z / 4000)
+      colors.push(...new T.Color(0xffffff).lerp(night, dusk(z)).toArray())
+    }
+    ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    const base = mesh(p, ground, surface, 0, 0, 0)
+    base.rotation.x = -PI / 2
+    base.castShadow = false
   }
-  ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const base = mesh(p, ground, new T.MeshStandardMaterial({ map: texture, vertexColors: true }), 0, 0, 0)
-  base.rotation.x = -PI / 2
-  base.castShadow = false
   for (let i = 0; i < 38; i++) {
     const a = (tau * i) / 38,
       r = 720 + rand() * 300
     ball(
       p,
       pick([0x7ebd38, 0x8fc449, 0x6fb83d]),
-      sin(a) > 0 ? Math.sign(cos(a)) * Math.max(493, Math.abs(r * cos(a))) : r * cos(a),
+      sin(a) > 0 ? Math.sign(cos(a)) * Math.max(1240, Math.abs(r * cos(a))) : r * cos(a),
       -42,
       r * sin(a),
       300,
@@ -147,7 +156,7 @@ function terrain(p) {
   for (let i = 0; i < 180; i++) {
     const a = (tau * i) / 180,
       r = 420 + rand() * 164
-    if (sin(a) > 0 && Math.abs(r * cos(a)) < 180) continue
+    if (sin(a) > 0 && (Math.abs(r * cos(a)) < 180 || r * sin(a) * 0.86 > 274)) continue
     tree(p, r * cos(a), r * sin(a) * 0.86, 42 + rand() * 52, i % 3 === 1)
   }
   for (let i = 0; i < 360; i++) {

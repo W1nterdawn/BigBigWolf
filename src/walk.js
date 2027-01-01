@@ -4,7 +4,7 @@ import * as T from 'three'
 import { createMouseLook } from './mouse-look.js'
 import { cameraSettings, createAim, stickResponse, touchDelta } from './controls.js'
 import { viewport } from './viewport.js'
-import { bearing, gateZ, doorZ, overlookZ } from './route.js'
+import { bearing, gateZ, doorZ, overlookZ, smooth } from './route.js'
 import { shade } from './kit.js'
 import { passage } from './portals.js'
 import { layout, move, nearby } from './navigation.js'
@@ -226,10 +226,10 @@ export function createWalk(village, update, travel, region) {
     const x = pos.x * 0.42,
       z = pos.z * 0.42,
       offset = clamp(z - 74, 0, paper.height - 360)
-    const scale = Math.max(1, Math.hypot(x, z - offset) / 149)
+    const scale = Math.max(1, Math.hypot(x, z - offset) / (139 - 87 * smooth(gateZ, 365, pos.z)))
     ctx.fillStyle = '#9ccc60'
     ctx.fillRect(0, 0, 360, 360)
-    ctx.drawImage(paper, x / scale - x, (z - offset) / scale - z)
+    ctx.drawImage(paper, 180 - paper.width / 2 + x / scale - x, (z - offset) / scale - z)
     ctx.translate(180 + x / scale, 180 + (z - offset) / scale)
     ctx.rotate(pos.heading)
     ctx.fillStyle = '#123c5344'
@@ -251,6 +251,7 @@ export function createWalk(village, update, travel, region) {
     ctx.fillStyle = '#144869'
     ctx.fill()
   }
+  let waterTimer
   function camera(aspect) {
     const now = performance.now()
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.16) : 1 / 60
@@ -294,7 +295,10 @@ export function createWalk(village, update, travel, region) {
       const height = current.id ? 33 : current === village ? 15 : 39
       // The smooth slope follows the mean tread height; lift the feet clear
       // of the next stair edge without bobbing the camera at every riser.
-      const lift = route.heightAt ? Math.min(step, stairs.rise - step, (0.8 * stairs.rise) / stairs.steps) : 0
+      const lift =
+        route.shell && route.heightAt
+          ? Math.min(step, stairs.rise - step, (0.8 * stairs.rise) / stairs.steps)
+          : 0
       const ground = step + lift + (current.id ? 0.55 : 0.34)
       const animating = player.animate(
         pos,
@@ -323,6 +327,15 @@ export function createWalk(village, update, travel, region) {
     cam.updateProjectionMatrix()
     if (current === village) {
       village.outdoors(pos)
+      if (pos.z > 300 && pos.z < 890 && !reduced.matches) {
+        village.flow(now)
+        // Reuse movement frames, and limit idle water animation to 20 fps.
+        if (!waterTimer)
+          waterTimer = setTimeout(() => {
+            waterTimer = null
+            update()
+          }, 50)
+      }
       guideRoute()
       drawMap()
     }

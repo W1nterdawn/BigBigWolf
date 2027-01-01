@@ -335,7 +335,7 @@ function tower(parent, x, z, scale) {
   for (let i = 0; i < 10; i++)
     rod(p, 0xffbf56, [0, 331, 0], [rand() * 17 - 8, 348 + rand() * 5, rand() * 13 - 7], 2)
 }
-function palm(parent, x, z, h, bend) {
+export function palm(parent, x, z, h, bend) {
   const p = group(parent, x, 0, z, 0, h / 400, '椰树')
   shade(p, 0, 0, 0, 100, 65)
   const at = (t) => [bend * (2 * t - t * t), 400 * t, 0]

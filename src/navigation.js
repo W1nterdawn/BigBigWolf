@@ -1,5 +1,15 @@
 import { castleRooms, stairs, hallHeight, passages } from './castle-plan.js'
-import { castleZ, castleScale, gateZ, doorZ, overlookZ, verge } from './route.js'
+import {
+  castleZ,
+  castleScale,
+  gateZ,
+  doorZ,
+  overlookZ,
+  verge,
+  bridges,
+  riverAt,
+  deckHeight,
+} from './route.js'
 // Widths, depths and doorway points are in each building's local coordinates.
 export const entrances = {
   大肥羊学校: ['school', 0, 88, 18],
@@ -222,6 +232,10 @@ export function layout(view) {
   starts.狼堡 = spawn(0, overlookZ, Math.PI, 0.27)
   starts.狼堡出口 = spawn(0, castleZ - 69, 0, 0.08)
   starts.通往狼堡 = spawn(0, gateZ - 63, Math.PI, 0.08)
+  starts.河谷吊桥 = spawn(0, 490, Math.PI, -0.12)
+  starts.林间瀑布 = spawn(-475, 666, -0.26, -0.045)
+  starts.东岸河湾 = spawn(489, 500, 2.67, -0.18)
+  starts.森林空地 = spawn(-261, 811, 1.94, 0.065)
   starts.羊村大门 = spawn(0, 302, 0, 0.14)
   starts.足球场 = spawn(30, 69, -0.32, 0)
   starts.水塔 = spawn(-269, -192, -0.1, 0.57)
@@ -231,7 +245,8 @@ export function layout(view) {
     doors,
     starts,
     verge,
-    bounds: [-363, 363, -277, castleZ - 68 * castleScale],
+    heightAt: deckHeight,
+    bounds: [-656, 656, -277, castleZ - 68 * castleScale],
     radius: 3.2,
     eye: 16,
     speed: 49,
@@ -279,6 +294,21 @@ function resolve(map, p) {
     p.z += dz * (limit / distance - 1)
   }
 }
+// Keep side-stepping on a bridge separate from approaching a cliff. Even at
+// sprint speed a substep is shorter than the clearance around either end.
+function riverLimit(p, oldX, oldZ, r) {
+  if (p.z < 480 || p.z > 690) return
+  for (const b of bridges) {
+    const clearance = b.half - r - 0.8
+    if (oldZ > b.near - r && oldZ < b.far + r && Math.abs(oldX - b.x) <= clearance + 1e-6) {
+      p.x = clamp(p.x, b.x - clearance, b.x + clearance)
+      return
+    }
+    if (Math.abs(p.x - b.x) <= clearance) return
+  }
+  const { near, far } = riverAt(p.x)
+  if (p.z > near - r && p.z < far + r) p.z = oldZ < (near + far) / 2 ? near - r : far + r
+}
 export function move(map, p, right, forward, dt, fast = false) {
   const speed = (map.speed * (1 + 0.85 * Number(fast)) * dt) / Math.max(1, hypot(right, forward))
   const dx = (right * cos(p.heading) + forward * sin(p.heading)) * speed
@@ -286,10 +316,19 @@ export function move(map, p, right, forward, dt, fast = false) {
   // A long frame must never skip through a narrow rail or desk.
   const n = Math.max(1, Math.ceil(hypot(dx, dz) / (map.radius * 0.7)))
   for (let j = 0; j < n; j++) {
+    const oldX = p.x,
+      oldZ = p.z
     p.x += dx / n
     p.z += dz / n
+    // Project onto the tangent of a curved map edge. Clamping x alone would
+    // pull the player several times faster than walking speed around a bend.
+    if (map.verge && Math.abs(p.x) > map.verge(p.z)) {
+      const slope = (map.verge(p.z + 1) - map.verge(p.z - 1)) / 2
+      p.z += (slope * (Math.abs(p.x) - map.verge(p.z))) / (1 + slope * slope)
+    }
     resolve(map, p)
     resolve(map, p)
+    if (map.verge) riverLimit(p, oldX, oldZ, map.radius)
   }
 }
 export function nearby(map, p) {
@@ -341,7 +380,7 @@ export function boomLimit(map, p, length, indoor) {
     const d = (r + (indoor ? 2 : pad)) ** 2 - (u * dz - v * dx) ** 2
     if (d >= 0) limit = Math.min(limit, t - Math.sqrt(d))
   }
-  if (map.heightAt) {
+  if (map.shell && map.heightAt) {
     // Shorten before the solid side of a flight or the gallery wall.
     const floor = map.heightAt(p.x, p.z)
     for (let d = 3; d <= limit; d += 3) {

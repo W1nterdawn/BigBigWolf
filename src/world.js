@@ -53,7 +53,7 @@ function ground(p) {
 }
 function connect(view, hemi, sun, rim) {
   const { scene, landscape, openGate } = view
-  const { end, moon, halos } = trail(scene, landscape)
+  const { end, moon, halos, flow } = trail(scene, landscape)
   const day = scene.background
   const night = sky(true)
   const blend = paint(() => {}, 768, 768)
@@ -69,6 +69,7 @@ function connect(view, hemi, sun, rim) {
     violet = new T.Color(0x957cb0)
   moon.material.transparent = true
   moon.material.fog = false
+  view.flow = flow
   let last = -1
   view.outdoors = (pos) => {
     const z = pos?.z ?? 0

@@ -1,4 +1,4 @@
-import { gateZ, doorZ, overlookZ, opening, pathAt, bearing, dusk } from '../src/route.js'
+import { gateZ, doorZ, overlookZ, opening, pathAt, bearing, dusk, bridges, riverAt } from '../src/route.js'
 import { stairs, hallHeight } from '../src/castle-plan.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -171,4 +171,71 @@ test('gallery ledge and stair railings stop sprinting, with a safe bedroom retur
   assert.ok(q.x > stairs.center - stairs.width / 2)
   assert.ok(Math.abs(hallHeight(q.x, q.z) - stairs.rise / 2) < 0.1)
   assert.ok(boomLimit(map, map.starts.bedroom, 100, true) < 60)
+})
+
+test('all three crossings carry a sprint in both directions and the rail blocks strafing', () => {
+  assert.equal(bridges.length, 3)
+  for (const { x, near, far, half } of bridges) {
+    const p = { x, z: near - 17, heading: Math.PI }
+    const center = (near + far) / 2
+    const run = (distance) => move(village, p, 0, 1, distance / (village.speed * 1.85), true)
+    run(center - p.z)
+    assert.ok(Math.abs(p.z - center) < 1e-6)
+    assert.ok(village.heightAt(x, p.z) < -1)
+    for (const d of [-1, 1]) {
+      move(village, p, d, 0, 1, true)
+      assert.ok(Math.abs(p.x - x) + village.radius < half)
+      assert.ok(Math.abs(p.z - center) < 1e-6)
+    }
+    run(far - center + 25)
+    assert.ok(p.z > far + 20)
+    assert.equal(village.heightAt(p.x, p.z), 0)
+    p.heading = 0
+    run(far - near + 50)
+    assert.ok(p.z < near - 20)
+  }
+})
+test('open banks stay walkable away from the road while cliffs block the water', () => {
+  for (let x = -640; x <= 640; x += 8) {
+    if (bridges.some((b) => Math.abs(x - b.x) <= b.half)) continue
+    const { near, far } = riverAt(x)
+    for (const north of [true, false]) {
+      const p = { x, z: north ? 430 : 760, heading: north ? Math.PI : 0 }
+      move(village, p, 0, 1, 4, true)
+      assert.ok(Math.abs(p.x - x) < 1e-5)
+      assert.ok(Math.abs(p.z - (north ? near - village.radius : far + village.radius)) < 1e-5)
+    }
+  }
+  for (const x of [-620, 620]) {
+    const p = { x, z: 750, heading: Math.PI }
+    move(village, p, 0, 1, 1, true)
+    assert.ok(p.z > 840 && Math.abs(p.x - x) < 0.001)
+  }
+})
+test('guidance aims at the nearby landing and along the bridge before pointing to the destination', () => {
+  for (const { x, near, far } of bridges) {
+    for (const back of [true, false]) {
+      const d = back ? -1 : 1
+      const p = { x: x + 65, z: back ? far + 79 : near - 79 }
+      const { heading, meters } = bearing(p, back)
+      assert.ok(meters > 0)
+      assert.ok(Math.abs(heading - Math.atan2(-65, -d * 65)) < 1e-6)
+      p.x = x
+      p.z = (near + far) / 2
+      assert.ok(Math.abs(Math.cos(bearing(p, back).heading) + d) < 1e-6)
+    }
+  }
+})
+test('outdoor landmarks are on dry ground and the forest edge never accelerates the player', () => {
+  for (const label of ['河谷吊桥', '林间瀑布', '东岸河湾', '森林空地']) {
+    const p = { ...village.starts[label] }
+    move(village, p, 0, 0, 0)
+    assert.deepEqual(p, village.starts[label])
+  }
+  const p = { x: 605, z: 905, heading: Math.PI }
+  for (let i = 0; i < 180; i++) {
+    const { x, z } = p
+    move(village, p, 0, 1, 1 / 30)
+    assert.ok(Math.hypot(p.x - x, p.z - z) < village.speed / 30 + 0.04)
+  }
 })
