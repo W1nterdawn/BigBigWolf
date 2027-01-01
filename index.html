@@ -64,11 +64,15 @@
       <button id="touchMenu" aria-label="游戏菜单" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
       </button>
-      <button id="centerView" aria-label="回正视角">
+      <button id="centerView" aria-label="回正视角并恢复镜头距离">
         <svg viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="7.5" />
           <path d="M12 2v5m0 10v5M2 12h5m10 0h5" />
         </svg>
+      </button>
+      <button id="restoreZoom" aria-label="恢复默认镜头距离" title="恢复默认镜头距离" hidden>
+        <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6" /></svg>
+        1×
       </button>
       <button id="landscape" aria-label="横屏全屏">
         <svg viewBox="0 0 24 24">
@@ -96,6 +100,7 @@
       <dialog id="touchPanel" aria-label="游戏菜单">
         <div class="panelHead">游戏菜单<button aria-label="关闭菜单" autofocus>×</button></div>
         <button id="touchPlaces">选择地点</button>
+        <p class="gestureHelp">单指滑动环视，双指缩放，点 1× 恢复距离</p>
       </dialog>
       <div id="floor" hidden></div>
       <div id="walkHelp" hidden></div>

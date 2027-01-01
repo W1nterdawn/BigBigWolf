@@ -3,6 +3,7 @@ import { castleRooms, stairs } from './castle-plan.js'
 import * as T from 'three'
 import { createMouseLook } from './mouse-look.js'
 import { cameraSettings, createAim, stickResponse, touchDelta } from './controls.js'
+import { createCameraGesture } from './gestures.js'
 import { viewport } from './viewport.js'
 import { bearing, gateZ, doorZ, overlookZ, smooth } from './route.js'
 import { shade } from './kit.js'
@@ -60,6 +61,18 @@ export function createWalk(village, update, travel, region) {
   const contact = shade(player.root, 0, 0, 0, 0.4, 0.26)
   contact.visible = false
   const follow = createFollowCamera()
+  const gesture = createCameraGesture()
+  let firstZoom = 1
+  function magnification() {
+    return following ? follow.magnification : firstZoom
+  }
+  function resetZoom() {
+    gesture.clear()
+    follow.resetZoom()
+    firstZoom = 1
+    resetArm = true
+    update()
+  }
   let following = true,
     resetArm = true,
     opening = null,
@@ -86,14 +99,13 @@ export function createWalk(village, update, travel, region) {
   }
   function perspective() {
     aim.clear()
+    resetZoom()
     document.body.classList.toggle('following', active && following)
     $('perspective').hidden = !active
     $('perspective').setAttribute('aria-pressed', String(following))
     $('perspective').title = (following ? '切到第一人称 (V)' : '切到第三人称跟随 (V)') + ' · P 载入本地模型'
     $('perspective').setAttribute('aria-label', $('perspective').title)
     player.root.visible = active && following
-    resetArm = true
-    update()
   }
   $('perspective').onclick = () => {
     following = !following
@@ -136,8 +148,7 @@ export function createWalk(village, update, travel, region) {
     boost = 0,
     sprinting = false,
     stride = 0,
-    strafe = 0,
-    drag = null
+    strafe = 0
   const touch =
     matchMedia('(pointer: coarse)').matches ||
     (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches)
@@ -164,7 +175,7 @@ export function createWalk(village, update, travel, region) {
     keys.clear()
     aim.clear()
     resetStick()
-    drag = null
+    gesture.clear()
     mouse.leave()
     lastTime = 0
   }
@@ -204,7 +215,6 @@ export function createWalk(village, update, travel, region) {
     pos = record.pos
     if (record.shell) record.shell.visible = active
     if (reset) {
-      follow.resetZoom()
       Object.assign(pos, route.starts[place] ?? route.start)
       move(route, pos, 0, 0, 0)
     }
@@ -321,7 +331,8 @@ export function createWalk(village, update, travel, region) {
     } else {
       cam.position.set(pos.x, route.eye + step, pos.z)
       cam.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
-      cam.fov = clamp(70 / Math.min(1, Math.sqrt(aspect)), 66, 93)
+      const baseFov = clamp(70 / Math.min(1, Math.sqrt(aspect)), 66, 93)
+      cam.fov = (2 * Math.atan(Math.tan((baseFov * Math.PI) / 360) / firstZoom) * 180) / Math.PI
     }
     if (current.rear) current.rear.visible = !following || cam.position.z < 138
     cam.updateProjectionMatrix()
@@ -364,9 +375,7 @@ export function createWalk(village, update, travel, region) {
     aim.clear()
     if (following) pos.heading = Math.PI - player.root.rotation.y
     pos.pitch = 0.06
-    follow.resetZoom()
-    resetArm = true
-    update()
+    resetZoom()
   }
   function resetStick() {
     stickId = null
@@ -487,6 +496,8 @@ export function createWalk(village, update, travel, region) {
       following = true
       perspective()
     },
+    magnification,
+    resetZoom,
     zoom(delta) {
       if (!following) return
       follow.zoom(delta)
@@ -499,38 +510,46 @@ export function createWalk(village, update, travel, region) {
     down(e) {
       if (e.button !== 0 || mouse.locked || !$('locations').hidden) return
       const { x, y } = viewport.point(e)
-      if (touch && e.pointerType === 'touch' && x < viewport.width * 0.44 && y > viewport.height * 0.48)
+      // Leave the middle of the playfield free for a two-finger pinch.
+      if (
+        touch &&
+        e.pointerType === 'touch' &&
+        !gesture.size &&
+        x < viewport.width * 0.4 &&
+        y > viewport.height * 0.58
+      )
         return beginStick(e, true)
-      if (drag) return
+      if (!gesture.begin(e.pointerId, { x, y }, magnification())) return
+      if (gesture.size === 2) aim.clear()
       e.target.setPointerCapture(e.pointerId)
-      drag = { id: e.pointerId, x, y, moved: false }
     },
-
     look(e) {
-      const { x, y } = viewport.point(e)
-      if (e.pointerType === 'mouse') {
-        if (drag?.id === e.pointerId && Math.hypot(x - drag.x, y - drag.y) >= 6) drag.moved = true
-        return mouse.hover(e)
+      const change = gesture.move(e.pointerId, viewport.point(e))
+      if (e.pointerType === 'mouse') return mouse.hover(e)
+      if (!change) return
+      if (change.zoom !== undefined) {
+        if (following) follow.magnification = change.zoom
+        else firstZoom = clamp(change.zoom, 0.8, 2)
+        update()
+        return
       }
-      if (e.pointerId !== drag?.id) return
-      const dx = x - drag.x,
-        dy = y - drag.y
-      if (!drag.moved && Math.hypot(dx, dy) <= 4) return
-      const { yaw, pitch } = touchDelta(dx, dy, viewport.width, viewport.height, !drag.moved)
-      drag.x = x
-      drag.y = y
-      drag.moved = true
+      const { yaw, pitch } = touchDelta(change.dx, change.dy, viewport.width, viewport.height, change.first)
       turn(yaw, pitch)
     },
     up(e) {
-      if (e.pointerId !== drag?.id) return
-      const tap = !drag.moved && e.type === 'pointerup'
-      if (drag.moved && e.pointerType !== 'mouse') {
-        aim.apply(pos, 0, following, true)
-        update()
+      const result = gesture.end(e.pointerId)
+      if (!result) return
+      if (e.type !== 'pointerup') {
+        aim.clear()
+        return
       }
-      drag = null
-      if (!tap) return
+      if (result !== 'tap') {
+        if (e.pointerType !== 'mouse') {
+          aim.apply(pos, 0, following, true)
+          update()
+        }
+        return
+      }
       if (action?.back) {
         const { x, y } = viewport.point(e)
         const ray = new T.Raycaster()

@@ -94,6 +94,12 @@ export function createFollowCamera() {
     zoom = 1,
     distance = 1
   return {
+    get magnification() {
+      return 1 / zoom
+    },
+    set magnification(factor) {
+      zoom = clamp(1 / factor, 0.82, 1.6)
+    },
     zoom(delta) {
       zoom = clamp(zoom * Math.exp(delta * 0.001), 0.82, 1.6)
     },

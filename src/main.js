@@ -1,3 +1,4 @@
+import { createCameraGesture } from './gestures.js'
 import { enableTouch } from './touch.js'
 import { enableFullscreen, measure, viewport } from './viewport.js'
 import { castleRooms, passages as hallDoors } from './castle-plan.js'
@@ -28,6 +29,8 @@ let castle,
 const clamp = T.MathUtils.clamp
 const outside = () => view === exterior
 const entry = () => entrances[exterior === village ? village.place?.name : '狼堡']
+const panorama = createCameraGesture()
+const restoreZoom = $('restoreZoom')
 const locations = $('locations')
 const help = document.querySelector('.help')
 const walk = createWalk(village, update, (id) => (id === 'exit' ? showExterior() : enter(id)), region)
@@ -51,6 +54,9 @@ function camera() {
   if (walk.active) walk.camera(aspect)
   else if (outside()) compose(view, aspect)
   else composeRoom(view, aspect)
+  const factor = walk.active ? walk.magnification() : view.zoom
+  const hideZoom = !walk.touch || Math.abs(factor - 1) < 0.01 || !locations.hidden
+  if (restoreZoom.hidden !== hideZoom) restoreZoom.hidden = hideZoom
 }
 const passages = hallDoors.map(({ room: id, x, y = 0, z, label }) => {
   const link = button($('viewer'), label + ' ↗', () => enter(id))
@@ -96,6 +102,8 @@ function resize() {
   update()
 }
 function menu(open) {
+  panorama.clear()
+  update()
   if (open) {
     walk.halt()
     walk.overview()
@@ -154,6 +162,7 @@ function focus(place) {
   showExterior(true)
 }
 function shot(index) {
+  panorama.clear()
   Object.assign(view, { shot: index, yaw: 0, pitch: 0, zoom: 1 })
   Array.from($('shots').children).forEach((button, i) =>
     button.setAttribute('aria-pressed', String(i === index)),
@@ -263,47 +272,28 @@ for (const b of document.querySelectorAll('[data-view]'))
     }
   }
 
-const pointers = new Map()
-let distance, start
-function zoom(f) {
-  view.zoom = clamp(view.zoom * f, 0.82, outside() ? 5 : 2.8)
+function zoom(factor) {
+  view.zoom = clamp(factor, 0.82, outside() ? 5 : 2.8)
   update()
 }
-function pinch() {
-  const [a, b] = pointers.values()
-  return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+restoreZoom.onclick = () => {
+  panorama.clear()
+  if (walk.active) walk.resetZoom()
+  else zoom(1)
 }
 canvas.onpointerdown = (e) => {
   if (walk.active) return walk.down(e)
+  if (e.button !== 0 || !panorama.begin(e.pointerId, viewport.point(e), view.zoom)) return
   canvas.setPointerCapture(e.pointerId)
-  const point = viewport.point(e)
-  pointers.set(e.pointerId, point)
-  start = pointers.size === 1 ? point : null
-  if (pointers.size === 2) distance = pinch()
-}
-canvas.onlostpointercapture = (e) => {
-  walk.up(e)
-  pointers.delete(e.pointerId)
 }
 canvas.onpointerleave = walk.mouse.leave
 canvas.onpointermove = (e) => {
   if (walk.active) return walk.look(e)
-  const last = pointers.get(e.pointerId)
-  if (!last) return
-  const point = viewport.point(e)
-  pointers.set(e.pointerId, point)
-  if (pointers.size > 1) {
-    const d = pinch()
-    zoom(d / distance)
-    distance = d
-    return
-  }
-  if (start) {
-    if (Math.hypot(start.x - point.x, start.y - point.y) <= 5) return
-    start = null
-  }
-  const dx = (point.x - last.x) * 0.004,
-    dy = (point.y - last.y) * 0.004
+  const change = panorama.move(e.pointerId, viewport.point(e))
+  if (!change) return
+  if (change.zoom !== undefined) return zoom(change.zoom)
+  const dx = change.dx * 0.004,
+    dy = change.dy * 0.004
   if (!outside()) {
     view.yaw = clamp(view.yaw + dx, -0.85, 0.85)
     view.pitch = clamp(view.pitch + dy, -0.56, 0.39)
@@ -314,52 +304,57 @@ canvas.onpointermove = (e) => {
   }
   update()
 }
-canvas.onpointerup = (e) => {
-  if (walk.active) return walk.up(e)
-  if (!start || (!outside() && view.id !== 'hall')) return
-  camera()
-  view.camera.updateMatrixWorld()
-  view.scene.updateMatrixWorld()
-  const ray = new T.Raycaster()
-  const point = viewport.point(e)
-  ray.setFromCamera(
-    new T.Vector2((point.x / viewport.width) * 2 - 1, 1 - (point.y / viewport.height) * 2),
-    view.camera,
-  )
-  const hit = (root) => ray.intersectObject(root).find((h) => !h.object.material.transparent)
-  if (view.id === 'hall') {
-    const object = hit(view.model)?.object
-    if (object?.userData.passage) enter(object.userData.passage)
-    return
-  }
-  if (guide.visible && hit(guide)) {
-    if (entry()) enter(entry()[0])
-    else menu(true)
-    return
-  }
-  if (entry() && hit(view === castle ? castle.model : village.place.root)) {
-    enter(entry()[0])
-    return
-  }
-  if (view !== village || village.place) return
-  let nearest = Infinity,
-    target
-  for (const place of village.places) {
-    if (place.area) continue
-    const item = hit(place.root)
-    if (item && item.distance < nearest) {
-      nearest = item.distance
-      target = place
+canvas.onpointercancel =
+  canvas.onlostpointercapture =
+  canvas.onpointerup =
+    (e) => {
+      if (walk.active) return walk.up(e)
+      const result = panorama.end(e.pointerId)
+      if (e.type !== 'pointerup' || result !== 'tap' || (!outside() && view.id !== 'hall')) return
+      camera()
+      view.camera.updateMatrixWorld()
+      view.scene.updateMatrixWorld()
+      const ray = new T.Raycaster()
+      const point = viewport.point(e)
+      ray.setFromCamera(
+        new T.Vector2((point.x / viewport.width) * 2 - 1, 1 - (point.y / viewport.height) * 2),
+        view.camera,
+      )
+      const hit = (root) => ray.intersectObject(root).find((h) => !h.object.material.transparent)
+      if (view.id === 'hall') {
+        const object = hit(view.model)?.object
+        if (object?.userData.passage) enter(object.userData.passage)
+        return
+      }
+      if (guide.visible && hit(guide)) {
+        if (entry()) enter(entry()[0])
+        else menu(true)
+        return
+      }
+      if (entry() && hit(view === castle ? castle.model : village.place.root)) {
+        enter(entry()[0])
+        return
+      }
+      if (view !== village || village.place) return
+      let nearest = Infinity,
+        target
+      for (const place of village.places) {
+        if (place.area) continue
+        const item = hit(place.root)
+        if (item && item.distance < nearest) {
+          nearest = item.distance
+          target = place
+        }
+      }
+      if (target) focus(target)
     }
-  }
-  if (target) focus(target)
-}
 canvas.onwheel = (e) => {
   e.preventDefault()
   if (walk.active) walk.zoom(e.deltaY)
-  else zoom(Math.exp(-e.deltaY * 0.001))
+  else zoom(view.zoom * Math.exp(-e.deltaY * 0.001))
 }
 $('reset').onclick = () => {
+  panorama.clear()
   if (walk.active) return walk.show(view, true, outside() && walk.atCastle ? '狼堡' : undefined)
   if (!outside()) shot(0)
   else if (view === village) focus(null)
@@ -376,11 +371,34 @@ $('capture').onclick = () => {
 walk.active = true
 walk.setModel(hero, hero.animations)
 enableLocalModels(canvas, walk)
-if (walk.touch) enableTouch(walk, menu)
+// OS menus and app switches may interrupt a gesture without a final pointerup.
+function interrupt() {
+  panorama.clear()
+  walk.halt()
+}
+window.addEventListener('blur', panorama.clear)
+window.addEventListener('pagehide', interrupt)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) panorama.clear()
+})
+document.addEventListener('copy', interrupt)
+if (walk.touch) {
+  enableTouch(walk, menu)
+  const viewer = $('viewer')
+  // Keep Safari's native callout and page magnification off the playing surface.
+  for (const type of ['gesturestart', 'gesturechange', 'selectstart', 'dragstart']) {
+    viewer.addEventListener(type, (e) => e.preventDefault(), { passive: false })
+  }
+  viewer.addEventListener('contextmenu', (e) => {
+    if (e.pointerType === 'mouse') return
+    e.preventDefault()
+    interrupt()
+  })
+  viewer.addEventListener('touchcancel', interrupt)
+}
 enableFullscreen(walk.touch, (landscape) => {
   if (walk.touch) walk.halt()
-  pointers.clear()
-  start = null
+  panorama.clear()
   measure(landscape)
   resize()
 })

@@ -701,6 +701,49 @@ body.touch {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+.touch #viewer,
+.touch #viewer * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch #viewer {
+  touch-action: pan-y;
+}
+.touch #viewer :is(button, .credits, img) {
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+.touch #viewer :is(#locations, dialog) button {
+  touch-action: pan-y;
+}
+.touch #restoreZoom {
+  position: absolute;
+  bottom: calc(var(--footer-bottom) + 86px);
+  right: max(16px, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0 13px;
+  background: #103b37e6;
+  color: #fff;
+  gap: 5px;
+  box-shadow: 0 2px 8px #142f4620;
+}
+.touch #restoreZoom svg {
+  width: 17px;
+  height: 17px;
+}
+.touch.walking #restoreZoom {
+  right: calc(var(--safe-right) + 72px);
+  bottom: calc(var(--safe-bottom) + 8px);
+}
+.gestureHelp {
+  grid-column: 1/-1;
+  order: 4;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #496856;
+}
 .touch.walking {
   --safe-top: max(12px, env(safe-area-inset-top));
   --safe-left: max(18px, env(safe-area-inset-left));
